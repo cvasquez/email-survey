@@ -76,7 +76,7 @@ Programs have a `provider`:
 - **`pixel`** (any ESP) — the thank-you page snippet calls GET `/api/referrals/convert`.
 - **`aweber`** — [lib/referral-sync.ts](lib/referral-sync.ts) reads new subscribers' ref custom field and writes each referrer's total to a count custom field. Runs daily from `vercel.json` or via "Sync now", and is resumable (`sync_state`). Each sync is logged in `referral_sync_runs`. The convert endpoint rejects these programs.
 
-Subscriber IDs are ESP IDs or md5 email hashes; raw emails are hashed before storage. Counts on `referrers` are maintained by a DB trigger on `referral_events`. [lib/aweber.ts](lib/aweber.ts) always sends all custom fields back when updating one, since AWeber may clear omitted ones.
+Subscriber IDs are ESP IDs or md5 email hashes; raw emails are hashed before storage. The exception is `referrers.email`, which the AWeber sync fills in for the dashboard. Counts on `referrers` are maintained by a DB trigger on `referral_events`. [lib/aweber.ts](lib/aweber.ts) always sends all custom fields back when updating one, since AWeber may clear omitted ones.
 
 ### API Patterns
 

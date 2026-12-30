@@ -298,6 +298,8 @@ CREATE TABLE referrers (
   -- The count last written to AWeber
   synced_count INTEGER NOT NULL DEFAULT 0,
   needs_sync BOOLEAN GENERATED ALWAYS AS (conversion_count <> synced_count) STORED,
+  -- Filled in by the AWeber sync
+  email TEXT,
   aweber_subscriber_link TEXT,
   aweber_lookup_failed_at TIMESTAMP WITH TIME ZONE,
   UNIQUE (program_id, external_id)

@@ -39,20 +39,20 @@ export async function GET(request: Request, { params }: Context) {
     const leaderboard = () =>
       supabase
         .from('referrers')
-        .select('id, external_id, share_code, click_count, conversion_count, synced_count, created_at')
+        .select('id, external_id, email, share_code, click_count, conversion_count, synced_count, aweber_lookup_failed_at, created_at')
         .eq('program_id', id)
         .order('conversion_count', { ascending: false })
         .order('click_count', { ascending: false })
         .order('id')
 
     if (new URL(request.url).searchParams.get('format') === 'csv') {
-      const lines = [['Subscriber ID', 'Share Code', 'Clicks', 'Referrals', 'Joined'].map(csvCell).join(',')]
+      const lines = [['Subscriber ID', 'Email', 'Share Code', 'Clicks', 'Referrals', 'Joined'].map(csvCell).join(',')]
       for (let from = 0; ; from += EXPORT_PAGE) {
         const { data, error } = await leaderboard().range(from, from + EXPORT_PAGE - 1)
         if (error) throw new Error(error.message)
         for (const r of data) {
           lines.push(
-            [r.external_id, r.share_code, r.click_count, r.conversion_count, r.created_at].map(csvCell).join(',')
+            [r.external_id, r.email ?? '', r.share_code, r.click_count, r.conversion_count, r.created_at].map(csvCell).join(',')
           )
         }
         if (data.length < EXPORT_PAGE) break

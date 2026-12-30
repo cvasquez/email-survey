@@ -12,7 +12,7 @@ import type { ReferralProgram, ReferralSyncRun, Referrer } from '@/types/databas
 
 type Data = {
   program: ReferralProgram
-  referrers: Pick<Referrer, 'id' | 'external_id' | 'share_code' | 'click_count' | 'conversion_count' | 'synced_count'>[]
+  referrers: Pick<Referrer, 'id' | 'external_id' | 'email' | 'aweber_lookup_failed_at' | 'share_code' | 'click_count' | 'conversion_count' | 'synced_count'>[]
   sync_runs: ReferralSyncRun[]
   stats: { referrers: number; clicks: number; conversions: number }
 }
@@ -131,6 +131,49 @@ export default function ReferralProgramPage() {
         </section>
       )}
 
+      <section className="wmd-listcard">
+        <div className="wmd-card-head">
+          <h2 className="wmd-card-h">Top referrers</h2>
+          {stats.referrers > referrers.length && (
+            <div className="wmd-card-meta">Top {referrers.length} of {stats.referrers.toLocaleString()}. Export for the rest.</div>
+          )}
+        </div>
+        {referrers.length === 0 ? (
+          <div className="wmd-list-empty">Nobody has opened their personal link yet.</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+                  {isAWeber && <th style={{ ...cell, textAlign: 'left' }}>Email</th>}
+                  <th style={{ ...cell, textAlign: 'left' }}>Subscriber ID</th>
+                  <th style={{ ...cell, textAlign: 'left' }}>Share code</th>
+                  <th style={cell}>Clicks</th>
+                  <th style={cell}>Referrals</th>
+                  {isAWeber && <th style={cell}>In AWeber</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {referrers.map((r) => (
+                  <tr key={r.id} style={{ borderTop: '1px solid var(--line-2)' }}>
+                    {isAWeber && (
+                      <td style={{ ...cell, textAlign: 'left', color: r.email ? undefined : 'var(--ink-3)' }}>
+                        {r.email ?? (r.aweber_lookup_failed_at ? 'Not on the list' : 'Added at next sync')}
+                      </td>
+                    )}
+                    <td style={{ ...cell, ...mono }}>{r.external_id}</td>
+                    <td style={{ ...cell, ...mono }}>{r.share_code}</td>
+                    <td style={cell}>{r.click_count.toLocaleString()}</td>
+                    <td style={{ ...cell, fontWeight: 700 }}>{r.conversion_count.toLocaleString()}</td>
+                    {isAWeber && <td style={cell}>{r.synced_count.toLocaleString()}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <section className="wmd-card">
         <div className="wmd-card-head"><h2 className="wmd-card-h">Setup</h2></div>
         <div className="wmd-form">
@@ -170,43 +213,6 @@ export default function ReferralProgramPage() {
           )}
         </div>
       </section>
-
-      <section className="wmd-listcard">
-        <div className="wmd-card-head">
-          <h2 className="wmd-card-h">Top referrers</h2>
-          {stats.referrers > referrers.length && (
-            <div className="wmd-card-meta">Top {referrers.length} of {stats.referrers.toLocaleString()}. Export for the rest.</div>
-          )}
-        </div>
-        {referrers.length === 0 ? (
-          <div className="wmd-list-empty">Nobody has opened their personal link yet.</div>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ color: 'var(--ink-3)', fontSize: 12 }}>
-                  <th style={{ ...cell, textAlign: 'left' }}>Subscriber ID</th>
-                  <th style={{ ...cell, textAlign: 'left' }}>Share code</th>
-                  <th style={cell}>Clicks</th>
-                  <th style={cell}>Referrals</th>
-                  {isAWeber && <th style={cell}>In AWeber</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {referrers.map((r) => (
-                  <tr key={r.id} style={{ borderTop: '1px solid var(--line-2)' }}>
-                    <td style={{ ...cell, ...mono }}>{r.external_id}</td>
-                    <td style={{ ...cell, ...mono }}>{r.share_code}</td>
-                    <td style={cell}>{r.click_count.toLocaleString()}</td>
-                    <td style={{ ...cell, fontWeight: 700 }}>{r.conversion_count.toLocaleString()}</td>
-                    {isAWeber && <td style={cell}>{r.synced_count.toLocaleString()}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </AppShell>
   )
 }
@@ -222,7 +228,7 @@ function describeRun(run: ReferralSyncRun) {
     run.referrals_found ? `found ${plural(run.referrals_found, 'new referral')}` : 'no new referrals',
   ]
   if (run.counts_updated) parts.push(`updated ${plural(run.counts_updated, 'count')} in AWeber`)
-  if (run.referrers_not_found) parts.push(`couldn’t update ${plural(run.referrers_not_found, 'referrer')} (not on the list)`)
+  if (run.referrers_not_found) parts.push(`couldn’t find ${plural(run.referrers_not_found, 'referrer')} on the list`)
   return `${parts.join(', ')}.`
 }
 
