@@ -61,9 +61,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## 7. Referral Tracking
 
-Existing installs: run [migrations/003-add-referrals.sql](migrations/003-add-referrals.sql) in the Supabase SQL Editor. New installs get these tables from `supabase-schema.sql`.
+Existing installs: run [migrations/003-add-referrals.sql](migrations/003-add-referrals.sql) and [migrations/004-add-referral-sync-runs.sql](migrations/004-add-referral-sync-runs.sql) in the Supabase SQL Editor. New installs get these tables from `supabase-schema.sql`.
 
-That's all you need for "Any email provider" programs. For AWeber programs:
+That's all you need for "Another email provider" programs. For AWeber programs:
 
 1. Create a developer account at [labs.aweber.com](https://labs.aweber.com) and create an app (a confidential one, so it has a client secret).
 2. Set its OAuth redirect URL to `https://yourdomain.com/api/aweber/callback`. It must match `NEXT_PUBLIC_APP_URL` exactly.

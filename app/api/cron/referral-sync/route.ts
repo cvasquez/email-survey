@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   for (const { id } of programs || []) {
     if (Date.now() >= deadline) break
     try {
-      results[id] = (await syncReferralProgram(id, deadline)).status
+      results[id] = (await syncReferralProgram(id, deadline, 'scheduled')).status
     } catch (error) {
       console.error('Referral sync failed:', id, error)
       results[id] = 'error'

@@ -72,6 +72,24 @@ export type ReferralSyncState = {
   offset: number
   since: string
   started_at: string
+  run?: Pick<
+    ReferralSyncRun,
+    'id' | 'trigger' | 'subscribers_checked' | 'referrals_found' | 'counts_updated' | 'referrers_not_found'
+  >
+}
+
+export type ReferralSyncRun = {
+  id: string
+  program_id: string
+  started_at: string
+  updated_at: string
+  trigger: 'manual' | 'scheduled'
+  status: 'done' | 'partial'
+  subscribers_checked: number
+  referrals_found: number
+  counts_updated: number
+  referrers_not_found: number
+  error: string | null
 }
 
 export type ReferralProgram = {

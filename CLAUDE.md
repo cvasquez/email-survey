@@ -74,7 +74,7 @@ POST `/api/responses` deduplicates by `hash_md5` (AWeber subscriber hash) if pre
 
 Programs have a `provider`:
 - **`pixel`** (any ESP) — the thank-you page snippet calls GET `/api/referrals/convert`.
-- **`aweber`** — [lib/referral-sync.ts](lib/referral-sync.ts) reads new subscribers' ref custom field and writes each referrer's total to a count custom field. Runs daily from `vercel.json` or via "Sync now", and is resumable (`sync_state`). The convert endpoint rejects these programs.
+- **`aweber`** — [lib/referral-sync.ts](lib/referral-sync.ts) reads new subscribers' ref custom field and writes each referrer's total to a count custom field. Runs daily from `vercel.json` or via "Sync now", and is resumable (`sync_state`). Each sync is logged in `referral_sync_runs`. The convert endpoint rejects these programs.
 
 Subscriber IDs are ESP IDs or md5 email hashes; raw emails are hashed before storage. Counts on `referrers` are maintained by a DB trigger on `referral_events`. [lib/aweber.ts](lib/aweber.ts) always sends all custom fields back when updating one, since AWeber may clear omitted ones.
 
@@ -87,7 +87,7 @@ Subscriber IDs are ESP IDs or md5 email hashes; raw emails are hashed before sto
 
 ### Database Schema
 
-Defined in [supabase-schema.sql](supabase-schema.sql). Key tables: `organizations`, `organization_members`, `organization_invites`, `surveys`, `responses`, `referral_programs`, `referrers`, `referral_events`, `aweber_connections` (service role only). All tables use RLS. Migrations in `migrations/` directory.
+Defined in [supabase-schema.sql](supabase-schema.sql). Key tables: `organizations`, `organization_members`, `organization_invites`, `surveys`, `responses`, `referral_programs`, `referrers`, `referral_events`, `referral_sync_runs`, `aweber_connections` (service role only). All tables use RLS. Migrations in `migrations/` directory.
 
 ### Environment Variables
 
