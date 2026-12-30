@@ -1,13 +1,14 @@
 'use client'
 
 import Image from 'next/image'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 type OrgInfo = { id: string; name: string; role: string }
 
-export function AppShell({ children, active }: { children: React.ReactNode; active?: 'surveys' | 'team' | 'account' }) {
+export function AppShell({ children, active }: { children: React.ReactNode; active?: 'surveys' | 'referrals' | 'team' | 'account' }) {
   const supabase = createClient()
   const router = useRouter()
   const pathname = usePathname()
@@ -50,7 +51,7 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
   }
 
   const initials = (user?.name || user?.email || 'U').slice(0, 1).toUpperCase()
-  const activeKey = active || (pathname?.startsWith('/settings/team') ? 'team' : pathname?.startsWith('/settings/account') ? 'account' : 'surveys')
+  const activeKey = active || (pathname?.startsWith('/referrals') ? 'referrals' : pathname?.startsWith('/settings/team') ? 'team' : pathname?.startsWith('/settings/account') ? 'account' : 'surveys')
 
   return (
     <div className="wmd-shell">
@@ -86,6 +87,15 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
               </svg>
               <span>Surveys</span>
             </a>
+            <Link className={'wmd-navitem ' + (activeKey === 'referrals' ? 'on' : '')} href="/referrals">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+              </svg>
+              <span>Referrals</span>
+            </Link>
             <a className={'wmd-navitem ' + (activeKey === 'team' ? 'on' : '')} href="/settings/team">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="9" cy="8" r="3" />

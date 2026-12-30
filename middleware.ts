@@ -34,10 +34,11 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Protected routes: dashboard, surveys, and settings
+  // Protected routes: dashboard, surveys, referrals, and settings
   const isProtectedRoute =
     request.nextUrl.pathname.startsWith('/dashboard') ||
     request.nextUrl.pathname.startsWith('/surveys') ||
+    request.nextUrl.pathname.startsWith('/referrals') ||
     request.nextUrl.pathname.startsWith('/settings')
 
   // Auth routes: login, signup, and related unauthenticated flows
@@ -68,6 +69,7 @@ export const config = {
   matcher: [
     '/dashboard/:path*',
     '/surveys/:path*',
+    '/referrals/:path*',
     '/settings/:path*',
     '/login',
     '/signup',

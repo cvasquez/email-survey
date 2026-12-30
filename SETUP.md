@@ -59,6 +59,19 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 3. You should be redirected to the dashboard
 4. Try creating a survey
 
+## 7. Referral Tracking
+
+Existing installs: run [migrations/003-add-referrals.sql](migrations/003-add-referrals.sql) in the Supabase SQL Editor. New installs get these tables from `supabase-schema.sql`.
+
+That's all you need for "Any email provider" programs. For AWeber programs:
+
+1. Create a developer account at [labs.aweber.com](https://labs.aweber.com) and create an app (a confidential one, so it has a client secret).
+2. Set its OAuth redirect URL to `https://yourdomain.com/api/aweber/callback`. It must match `NEXT_PUBLIC_APP_URL` exactly.
+3. Set `AWEBER_CLIENT_ID`, `AWEBER_CLIENT_SECRET` and `CRON_SECRET` (any long random string), then redeploy.
+4. In Backtalk, go to Referrals → New program → AWeber → Connect AWeber.
+
+`vercel.json` syncs AWeber programs once a day, the most Vercel's Hobby plan allows. On Pro you can change the schedule to run more often.
+
 ## Next Steps
 
 - Configure your domain in Vercel when ready to deploy
