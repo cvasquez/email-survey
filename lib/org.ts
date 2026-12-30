@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -65,31 +66,63 @@ export async function ensureOrg() {
     return { orgId: foundOrgId, user }
   }
 
-  // No org exists — create a default one using admin client
-  const { data: newOrg, error: orgError } = await admin
+  const newOrgId = await createDefaultOrg(user.id, user.email!)
+  await setCurrentOrgId(newOrgId)
+
+  return { orgId: newOrgId, user }
+}
+
+/**
+ * Create a new user's first org. Pages make several API calls at once, so the
+ * org ID is derived from the user: only one call can insert it, and the others
+ * use the winner's.
+ */
+async function createDefaultOrg(userId: string, email: string): Promise<string> {
+  const admin = createAdminClient()
+  const org = { name: `${email}'s Team`, created_by: userId }
+  const hash = createHash('md5').update(`default-org:${userId}`).digest('hex')
+
+  let { data: newOrg, error: orgError } = await admin
     .from('organizations')
-    .insert({ name: `${user.email}'s Team`, created_by: user.id })
-    .select()
+    .insert({ id: hash, ...org })
+    .select('id')
     .single()
+
+  if (orgError?.code === '23505') {
+    // Another call created it; wait for that call to add the membership
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const { data: membership } = await admin
+        .from('organization_members')
+        .select('organization_id')
+        .eq('user_id', userId)
+        .limit(1)
+        .maybeSingle()
+      if (membership) return membership.organization_id
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    // They were removed from their original org. Don't let them back in.
+    ;({ data: newOrg, error: orgError } = await admin
+      .from('organizations')
+      .insert(org)
+      .select('id')
+      .single())
+  }
 
   if (orgError || !newOrg) {
     console.error('Failed to create organization:', orgError)
     throw new Error(`Failed to create organization: ${orgError?.message || 'unknown error'}`)
   }
 
-  // Add user as owner
   const { error: memberError } = await admin
     .from('organization_members')
-    .insert({ organization_id: newOrg.id, user_id: user.id, role: 'owner' })
+    .insert({ organization_id: newOrg.id, user_id: userId, role: 'owner' })
 
   if (memberError) {
     console.error('Failed to add owner membership:', memberError)
     throw new Error(`Failed to set up organization: ${memberError.message}`)
   }
 
-  await setCurrentOrgId(newOrg.id)
-
-  return { orgId: newOrg.id, user }
+  return newOrg.id
 }
 
 async function acceptPendingInvites(userId: string, email: string) {

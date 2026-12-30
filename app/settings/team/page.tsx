@@ -74,7 +74,7 @@ export default function TeamSettingsPage() {
       if (data.status === 'added') {
         setInviteMessage(`${data.email} has been added to the team.`)
       } else {
-        setInviteMessage(`Invite sent to ${data.email}. They'll get access when they sign up.`)
+        setInviteMessage(`Backtalk doesn't email invites. Ask ${data.email} to sign up with that address at ${window.location.origin}/signup, and they'll join this team.`)
       }
       setInviteEmail('')
       fetchData()
@@ -244,7 +244,7 @@ export default function TeamSettingsPage() {
                     <div>
                       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{invite.email}</div>
                       <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 2 }}>
-                        Sent {formatDate(invite.created_at)}
+                        Invited {formatDate(invite.created_at)}
                       </div>
                     </div>
                     {isOwner && (
@@ -283,7 +283,7 @@ export default function TeamSettingsPage() {
                     />
                   </div>
                   <button type="submit" disabled={inviting} className="wmd-btn-primary">
-                    {inviting ? 'Sending…' : 'Send invite'}
+                    {inviting ? 'Inviting…' : 'Invite'}
                   </button>
                 </div>
                 {inviteMessage && (
