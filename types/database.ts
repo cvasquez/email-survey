@@ -120,6 +120,7 @@ export type Referrer = {
   conversion_count: number
   synced_count: number
   needs_sync: boolean
+  email: string | null
   aweber_subscriber_link: string | null
   aweber_lookup_failed_at: string | null
 }

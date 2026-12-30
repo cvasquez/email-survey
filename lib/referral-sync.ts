@@ -17,7 +17,7 @@ export type SyncResult = { status: 'done' | 'partial' | 'busy'; error?: string }
 /**
  * Sync one AWeber program, in three phases:
  *   conversions: read new subscribers and credit the referrer in their ref field
- *   match:       find which subscriber each credited referrer is (we only know a hash)
+ *   match:       find which subscriber each referrer is (we only know a hash)
  *   push:        write changed counts to the referrers' count field
  *
  * Stops at the deadline or on a rate limit, saving its place for the next run.
@@ -179,15 +179,14 @@ async function recordConversions(program: ReferralProgram, page: { [k: string]: 
   return added.length
 }
 
-/** Referrers with an unsent count and no known AWeber subscriber: external_id -> id */
+/** Referrers we haven't matched to an AWeber subscriber: external_id -> id */
 async function getUnmatchedReferrers(programId: string) {
   const retryBefore = new Date(Date.now() - LOOKUP_RETRY_DAYS * DAY).toISOString()
   const { data, error } = await createAdminClient()
     .from('referrers')
     .select('id, external_id')
     .eq('program_id', programId)
-    .eq('needs_sync', true)
-    .is('aweber_subscriber_link', null)
+    .or('aweber_subscriber_link.is.null,email.is.null')
     .or(`aweber_lookup_failed_at.is.null,aweber_lookup_failed_at.lt.${retryBefore}`)
     .order('id')
     .limit(1000) // the rest are picked up by the next sync
@@ -203,7 +202,11 @@ async function matchReferrers(page: { email: string; self_link: string }[], unma
       if (!referrerId) continue
       const { error } = await admin
         .from('referrers')
-        .update({ aweber_subscriber_link: subscriber.self_link, aweber_lookup_failed_at: null })
+        .update({
+          email: subscriber.email,
+          aweber_subscriber_link: subscriber.self_link,
+          aweber_lookup_failed_at: null,
+        })
         .eq('id', referrerId)
       if (error) throw new Error(error.message)
       unmatched.delete(hash)
