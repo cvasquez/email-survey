@@ -117,7 +117,12 @@ function ReferralHub() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-white px-4 py-8">
       <div className="max-w-md w-full">{content}</div>
-      <div className="mt-12"><span className="text-xs text-gray-400">Powered by Backtalk</span></div>
+      <p className="mt-12 text-xs text-gray-500">
+        Powered by{' '}
+        <a href="https://www.backtalk.to" target="_blank" rel="noopener" className="underline hover:text-gray-700">
+          Backtalk
+        </a>
+      </p>
     </div>
   )
 }
