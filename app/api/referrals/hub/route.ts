@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const supabase = createAdminClient()
     const { data: program } = await supabase
       .from('referral_programs')
-      .select('id, name, is_active')
+      .select('id, name, is_active, provider')
       .eq('link_id', body.program)
       .maybeSingle()
 
@@ -45,6 +45,8 @@ export async function POST(request: Request) {
       name: program.name,
       share_url: `${getAppUrl(request)}/r/${referrer.share_code}`,
       referral_count: referrer.conversion_count,
+      // AWeber referrals are counted by the daily sync, others right away
+      updates_daily: program.provider === 'aweber',
     })
   } catch (error: any) {
     console.error('Unexpected error in POST /api/referrals/hub:', error)

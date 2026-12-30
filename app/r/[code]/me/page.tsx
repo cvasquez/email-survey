@@ -3,12 +3,20 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 
-type Hub = { name: string; share_url?: string; referral_count?: number; needs_email?: boolean }
+type Hub = {
+  name: string
+  share_url?: string
+  referral_count?: number
+  updates_daily?: boolean
+  needs_email?: boolean
+}
 
 const inputClass =
   'w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#e66b67] focus:border-transparent text-slate-900'
 const buttonClass =
   'w-full py-3 px-4 bg-[#e66b67] text-white font-semibold rounded-lg hover:bg-[#c95551] focus:outline-none focus:ring-2 focus:ring-[#e66b67] focus:ring-offset-2 disabled:opacity-50 transition'
+const secondaryButtonClass =
+  'w-full py-3 px-4 border border-gray-200 text-gray-900 font-semibold rounded-lg hover:bg-gray-50 transition'
 
 function ReferralHub() {
   // This folder shares its URL segment with share links; here it's the program's link ID
@@ -21,6 +29,7 @@ function ReferralHub() {
   const [email, setEmail] = useState('')
   const [copied, setCopied] = useState(false)
   const [canShare, setCanShare] = useState(false)
+  const [isTouch, setIsTouch] = useState(false)
 
   const load = useCallback(async (id: string) => {
     setLoading(true)
@@ -43,6 +52,7 @@ function ReferralHub() {
 
   useEffect(() => {
     setCanShare(typeof navigator.share === 'function')
+    setIsTouch(window.matchMedia('(pointer: coarse)').matches)
     load(subscriberId)
   }, [load, subscriberId])
 
@@ -59,29 +69,45 @@ function ReferralHub() {
       : <p className="text-gray-600 text-center">{error}</p>
   } else if (hub.share_url) {
     const count = hub.referral_count ?? 0
+    // Phones share with a tap; on computers copying is easier
+    const shareFirst = canShare && isTouch
+    const copyButton = (
+      <button key="copy" onClick={copy} className={shareFirst ? secondaryButtonClass : buttonClass}>
+        {copied ? 'Copied' : 'Copy link'}
+      </button>
+    )
+    const shareButton = canShare && (
+      <button
+        key="share"
+        onClick={() => navigator.share({ url: hub.share_url }).catch(() => {})}
+        className={shareFirst ? buttonClass : secondaryButtonClass}
+      >
+        Share
+      </button>
+    )
     content = (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">{hub.name}</h1>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold text-gray-900">Share {hub.name} with a friend</h1>
+          <p className="text-gray-600">
+            Send this link to anyone who&apos;d like it. We&apos;ll keep track of who signs up.
+          </p>
+        </div>
+        <div className="rounded-lg bg-[#fff4ec] px-4 py-3">
+          <p className="font-semibold text-gray-900">
+            {count === 0
+              ? 'When a friend signs up, you’ll see it here.'
+              : `${count.toLocaleString()} ${count === 1 ? 'friend has' : 'friends have'} joined through your link. Thank you!`}
+          </p>
+          {hub.updates_daily && <p className="mt-1 text-sm text-gray-600">Updated daily</p>}
+        </div>
         <div>
           <label htmlFor="share-url" className="block text-sm font-semibold text-gray-900 mb-2">
             Your personal link
           </label>
           <input id="share-url" readOnly value={hub.share_url} onFocus={(e) => e.target.select()} className={inputClass} />
         </div>
-        <button onClick={copy} className={buttonClass}>{copied ? 'Copied' : 'Copy link'}</button>
-        {canShare && (
-          <button
-            onClick={() => navigator.share({ url: hub.share_url }).catch(() => {})}
-            className="w-full py-3 px-4 border border-gray-200 text-gray-900 font-semibold rounded-lg hover:bg-gray-50 transition"
-          >
-            Share
-          </button>
-        )}
-        <p className="text-gray-600">
-          {count === 0
-            ? 'Nobody has signed up through your link yet.'
-            : `${count.toLocaleString()} ${count === 1 ? 'person has' : 'people have'} signed up through your link.`}
-        </p>
+        <div className="space-y-3">{shareFirst ? [shareButton, copyButton] : [copyButton, shareButton]}</div>
       </div>
     )
   } else {
