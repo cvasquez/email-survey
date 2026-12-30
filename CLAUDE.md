@@ -27,6 +27,8 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase (PostgreSQL, Auth
 - **`/dashboard`** — Protected survey list with response counts (excludes bots).
 - **`/surveys/new`** — Create survey form.
 - **`/surveys/[id]/responses`** — Analytics dashboard with charts, geo map, filtering, inline title editing, CSV/PNG export.
+- **`/referrals`, `/referrals/new`, `/referrals/[id]`** — Referral programs: setup snippets, leaderboard, CSV export.
+- **`/r/[linkId]/me?id=`** — Public hub where a subscriber gets their share link (light-themed). **`/r/[shareCode]`** logs a click and redirects to the program's signup page with `?ref=`.
 - **`/settings/account`, `/settings/team`** — User and team management.
 - **`/login`, `/signup`, `/forgot-password`, `/resend-verification`, `/auth/confirm`** — Auth flows.
 
@@ -42,7 +44,7 @@ No shadows — use borders and subtle background differences. The public survey 
 
 ### Middleware
 
-[middleware.ts](middleware.ts) protects `/dashboard`, `/surveys/*`, `/settings/*` routes and redirects authenticated users away from auth pages.
+[middleware.ts](middleware.ts) protects `/dashboard`, `/surveys/*`, `/referrals/*`, `/settings/*` routes and redirects authenticated users away from auth pages.
 
 ### Multi-Tenant Organization Model
 
@@ -68,6 +70,14 @@ Four clients in `lib/supabase/`, each for a different context:
 
 POST `/api/responses` deduplicates by `hash_md5` (AWeber subscriber hash) if present, otherwise by IP address within a 24-hour window. A real user submission can replace an existing bot-flagged response.
 
+### Referral Tracking
+
+Programs have a `provider`:
+- **`pixel`** (any ESP) — the thank-you page snippet calls GET `/api/referrals/convert`.
+- **`aweber`** — [lib/referral-sync.ts](lib/referral-sync.ts) reads new subscribers' ref custom field and writes each referrer's total to a count custom field. Runs daily from `vercel.json` or via "Sync now", and is resumable (`sync_state`). The convert endpoint rejects these programs.
+
+Subscriber IDs are ESP IDs or md5 email hashes; raw emails are hashed before storage. Counts on `referrers` are maintained by a DB trigger on `referral_events`. [lib/aweber.ts](lib/aweber.ts) always sends all custom fields back when updating one, since AWeber may clear omitted ones.
+
 ### API Patterns
 
 - **Error responses**: Always `{ error: string }` with appropriate HTTP status codes.
@@ -77,7 +87,7 @@ POST `/api/responses` deduplicates by `hash_md5` (AWeber subscriber hash) if pre
 
 ### Database Schema
 
-Defined in [supabase-schema.sql](supabase-schema.sql). Key tables: `organizations`, `organization_members`, `organization_invites`, `surveys`, `responses`. All tables use RLS. Migrations in `migrations/` directory.
+Defined in [supabase-schema.sql](supabase-schema.sql). Key tables: `organizations`, `organization_members`, `organization_invites`, `surveys`, `responses`, `referral_programs`, `referrers`, `referral_events`, `aweber_connections` (service role only). All tables use RLS. Migrations in `migrations/` directory.
 
 ### Environment Variables
 
@@ -86,6 +96,8 @@ Defined in `.env.local` (see `.env.example`):
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase anon/public key
 - `SUPABASE_SERVICE_ROLE_KEY` — Service role key (server-only, never expose)
 - `NEXT_PUBLIC_APP_URL` — App base URL for links
+- `AWEBER_CLIENT_ID`, `AWEBER_CLIENT_SECRET` — AWeber OAuth app (optional, server-only)
+- `CRON_SECRET` — Bearer token for `/api/cron/*`
 
 ### Path Alias
 

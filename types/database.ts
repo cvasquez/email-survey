@@ -66,3 +66,42 @@ export type CreateResponseInput = {
   respondent_name?: string
   hash_md5?: string
 }
+
+export type ReferralSyncState = {
+  phase: 'conversions' | 'match' | 'push'
+  offset: number
+  since: string
+  started_at: string
+}
+
+export type ReferralProgram = {
+  id: string
+  created_at: string
+  organization_id: string
+  name: string
+  link_id: string
+  destination_url: string
+  is_active: boolean
+  provider: 'pixel' | 'aweber'
+  aweber_list_id: string | null
+  aweber_ref_field: string | null
+  aweber_count_field: string | null
+  last_synced_at: string | null
+  sync_locked_at: string | null
+  sync_state: ReferralSyncState | null
+  sync_error: string | null
+}
+
+export type Referrer = {
+  id: string
+  created_at: string
+  program_id: string
+  external_id: string
+  share_code: string
+  click_count: number
+  conversion_count: number
+  synced_count: number
+  needs_sync: boolean
+  aweber_subscriber_link: string | null
+  aweber_lookup_failed_at: string | null
+}
