@@ -14,7 +14,7 @@ type AWeberStatus = {
 
 export default function NewReferralProgramPage() {
   const router = useRouter()
-  const [provider, setProvider] = useState<'pixel' | 'aweber'>('pixel')
+  const [provider, setProvider] = useState<'pixel' | 'aweber'>('aweber')
   const [name, setName] = useState('')
   const [destinationUrl, setDestinationUrl] = useState('')
   const [aweber, setAWeber] = useState<AWeberStatus | null>(null)
@@ -27,7 +27,6 @@ export default function NewReferralProgramPage() {
   useEffect(() => {
     // Set when returning from AWeber's sign-in page
     const returned = new URLSearchParams(window.location.search).get('aweber')
-    if (returned) setProvider('aweber')
     if (returned === 'error') setError('Could not connect AWeber. Please try again.')
 
     fetch('/api/aweber')
@@ -108,8 +107,8 @@ export default function NewReferralProgramPage() {
           {error && <div className="wmd-form-error">{error}</div>}
 
           <div className="wmd-form-row" style={{ gap: 12 }}>
-            {providerOption('pixel', 'Any email provider', 'A snippet on your thank-you page counts signups.')}
             {providerOption('aweber', 'AWeber', 'Counts confirmed subscribers from your list and saves each referrer’s total to a custom field.')}
+            {providerOption('pixel', 'Another email provider', 'A snippet on your thank-you page counts signups.')}
           </div>
 
           <div className="wmd-form-row">

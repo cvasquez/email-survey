@@ -1,7 +1,7 @@
 import type { ReferralProgram } from '@/types/database'
 
-export function hubLink(baseUrl: string, program: ReferralProgram) {
-  const id = program.provider === 'aweber' ? '{{subscriber.email | hash_md5}}' : 'SUBSCRIBER_ID'
+export function hubLink(baseUrl: string, program: ReferralProgram, esp: 'aweber' | 'other') {
+  const id = esp === 'aweber' ? '{{subscriber.email | hash_md5}}' : 'SUBSCRIBER_ID'
   return `${baseUrl}/r/${program.link_id}/me?id=${id}`
 }
 

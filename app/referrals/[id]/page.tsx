@@ -137,8 +137,15 @@ export default function ReferralProgramPage() {
             hint={isAWeber
               ? 'AWeber fills in each subscriber’s ID when the email is sent.'
               : 'Replace SUBSCRIBER_ID with your provider’s merge tag for a unique subscriber ID. Without one, the page asks for their email.'}
-            code={hubLink(baseUrl, program)}
+            code={hubLink(baseUrl, program, isAWeber ? 'aweber' : 'other')}
           />
+          {!isAWeber && (
+            <Snippet
+              title="Sending with AWeber? Use this link instead"
+              hint="It has AWeber’s subscriber variable filled in. To save referral counts to AWeber too, create an AWeber program."
+              code={hubLink(baseUrl, program, 'aweber')}
+            />
+          )}
           <Snippet
             title="2. Add this to your signup page"
             hint={isAWeber
