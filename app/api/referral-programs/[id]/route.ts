@@ -6,6 +6,7 @@ import { parseHttpUrl } from '@/lib/referrals'
 type Context = { params: Promise<{ id: string }> }
 
 const LEADERBOARD_SIZE = 100
+const SYNC_HISTORY_SIZE = 10
 const EXPORT_PAGE = 1000
 
 function handleError(error: any) {
@@ -72,17 +73,26 @@ export async function GET(request: Request, { params }: Context) {
         .eq('type', type)
         .eq('is_suspected_bot', false)
 
-    const [referrers, total, clicks, conversions] = await Promise.all([
+    const [referrers, total, clicks, conversions, syncRuns] = await Promise.all([
       leaderboard().limit(LEADERBOARD_SIZE),
       supabase.from('referrers').select('id', { count: 'exact', head: true }).eq('program_id', id),
       countEvents('click'),
       countEvents('conversion'),
+      supabase
+        .from('referral_sync_runs')
+        .select('*')
+        .eq('program_id', id)
+        .order('started_at', { ascending: false })
+        .limit(SYNC_HISTORY_SIZE),
     ])
     if (referrers.error) throw new Error(referrers.error.message)
+    // The rest of the page is still useful without the history
+    if (syncRuns.error) console.error('Could not load referral sync runs:', syncRuns.error)
 
     return NextResponse.json({
       program,
       referrers: referrers.data,
+      sync_runs: syncRuns.data ?? [],
       stats: {
         referrers: total.count ?? 0,
         clicks: clicks.count ?? 0,

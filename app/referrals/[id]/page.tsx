@@ -8,11 +8,12 @@ import { formatDate } from '@/lib/utils'
 import {
   aweberSignupSnippet, countSnippet, hubLink, pixelSignupSnippet, pixelThankYouSnippet,
 } from '@/lib/referral-snippets'
-import type { ReferralProgram, Referrer } from '@/types/database'
+import type { ReferralProgram, ReferralSyncRun, Referrer } from '@/types/database'
 
 type Data = {
   program: ReferralProgram
   referrers: Pick<Referrer, 'id' | 'external_id' | 'share_code' | 'click_count' | 'conversion_count' | 'synced_count'>[]
+  sync_runs: ReferralSyncRun[]
   stats: { referrers: number; clicks: number; conversions: number }
 }
 
@@ -81,7 +82,7 @@ export default function ReferralProgramPage() {
     )
   }
 
-  const { program, referrers, stats } = data
+  const { program, referrers, stats, sync_runs: syncRuns } = data
   const isAWeber = program.provider === 'aweber'
 
   return (
@@ -126,6 +127,7 @@ export default function ReferralProgramPage() {
               </div>
             </div>
           )}
+          {syncRuns.length > 0 && <SyncHistory runs={syncRuns} />}
         </section>
       )}
 
@@ -211,6 +213,44 @@ export default function ReferralProgramPage() {
 
 const cell: React.CSSProperties = { padding: '12px 22px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
 const mono: React.CSSProperties = { textAlign: 'left', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12 }
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+
+function describeRun(run: ReferralSyncRun) {
+  const parts = [
+    `Checked ${plural(run.subscribers_checked, 'recent subscriber')}`,
+    run.referrals_found ? `found ${plural(run.referrals_found, 'new referral')}` : 'no new referrals',
+  ]
+  if (run.counts_updated) parts.push(`updated ${plural(run.counts_updated, 'count')} in AWeber`)
+  if (run.referrers_not_found) parts.push(`couldn’t update ${plural(run.referrers_not_found, 'referrer')} (not on the list)`)
+  return `${parts.join(', ')}.`
+}
+
+function SyncHistory({ runs }: { runs: ReferralSyncRun[] }) {
+  const [last, ...earlier] = runs
+  return (
+    <div className="wmd-card-body" style={{ fontSize: 13, color: 'var(--ink-2)' }}>
+      <p>{describeRun(last)}{last.status === 'partial' && ' Not finished yet; the next sync continues from here.'}</p>
+      {earlier.length > 0 && (
+        <details style={{ marginTop: 12 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Earlier syncs</summary>
+          <ul>
+            {earlier.map((run) => (
+              <li key={run.id} style={{ borderTop: '1px solid var(--line-2)', padding: '10px 0', marginTop: 10 }}>
+                <div style={{ color: 'var(--ink-3)', fontSize: 12 }}>
+                  {formatDate(run.started_at)} · {run.trigger === 'manual' ? 'Sync now' : 'Daily sync'}
+                  {run.status === 'partial' && ' · Not finished'}
+                </div>
+                {describeRun(run)}
+                {run.error && <div style={{ color: '#b8401e' }}>{run.error}</div>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
 
 function Stat({ label, value, note }: { label: string; value: number; note: string }) {
   return (

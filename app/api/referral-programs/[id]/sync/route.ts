@@ -20,7 +20,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'Referral program not found' }, { status: 404 })
     }
 
-    const result = await syncReferralProgram(id, Date.now() + 40_000)
+    const result = await syncReferralProgram(id, Date.now() + 40_000, 'manual')
     return NextResponse.json(result)
   } catch (error: any) {
     if (error.message === 'Unauthorized') {

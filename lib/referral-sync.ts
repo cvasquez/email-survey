@@ -1,13 +1,16 @@
+import { randomUUID } from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { AWeberClient, AWeberError } from '@/lib/aweber'
 import { emailHashes } from '@/lib/referrals'
-import type { ReferralProgram, ReferralSyncState } from '@/types/database'
+import type { ReferralProgram, ReferralSyncRun, ReferralSyncState } from '@/types/database'
 
 const PAGE_SIZE = 100
 const DAY = 24 * 60 * 60 * 1000
 // Re-read recent signups each time, to catch people who confirm late
 const OVERLAP_DAYS = 7
 const LOOKUP_RETRY_DAYS = 7
+
+type RunProgress = NonNullable<ReferralSyncState['run']>
 
 export type SyncResult = { status: 'done' | 'partial' | 'busy'; error?: string }
 
@@ -19,7 +22,11 @@ export type SyncResult = { status: 'done' | 'partial' | 'busy'; error?: string }
  *
  * Stops at the deadline or on a rate limit, saving its place for the next run.
  */
-export async function syncReferralProgram(programId: string, deadline: number): Promise<SyncResult> {
+export async function syncReferralProgram(
+  programId: string,
+  deadline: number,
+  trigger: ReferralSyncRun['trigger']
+): Promise<SyncResult> {
   const admin = createAdminClient()
 
   const { data: locked, error: lockError } = await admin
@@ -38,12 +45,20 @@ export async function syncReferralProgram(programId: string, deadline: number): 
     since: new Date(sinceMs).toISOString().slice(0, 10),
     started_at: new Date().toISOString(),
   }
+  const run: RunProgress = (state.run ??= {
+    id: randomUUID(),
+    trigger,
+    subscribers_checked: 0,
+    referrals_found: 0,
+    counts_updated: 0,
+    referrers_not_found: 0,
+  })
 
   let result: SyncResult
   try {
     const aweber = await AWeberClient.forOrg(program.organization_id)
     if (!aweber) throw new Error('AWeber is not connected.')
-    const done = await runPhases(program, state, aweber, deadline)
+    const done = await runPhases(program, state, run, aweber, deadline)
     result = { status: done ? 'done' : 'partial' }
   } catch (error: any) {
     if (error instanceof AWeberError && error.rateLimited) {
@@ -64,12 +79,24 @@ export async function syncReferralProgram(programId: string, deadline: number): 
     })
     .eq('id', programId)
   if (saveError) throw new Error(saveError.message)
+
+  const { error: runError } = await admin.from('referral_sync_runs').upsert({
+    ...run,
+    program_id: programId,
+    started_at: state.started_at,
+    updated_at: new Date().toISOString(),
+    status: result.status,
+    error: result.error ?? null,
+  })
+  // The sync itself worked; don't fail it over its history
+  if (runError) console.error('Could not save referral sync run:', runError)
   return result
 }
 
 async function runPhases(
   program: ReferralProgram,
   state: ReferralSyncState,
+  run: RunProgress,
   aweber: AWeberClient,
   deadline: number
 ): Promise<boolean> {
@@ -79,7 +106,8 @@ async function runPhases(
   while (state.phase === 'conversions') {
     if (outOfTime()) return false
     const page = await aweber.findSubscribers(listId, state.offset, PAGE_SIZE, state.since)
-    await recordConversions(program, page)
+    run.referrals_found += await recordConversions(program, page)
+    run.subscribers_checked += page.length
     state.offset += page.length
     if (page.length < PAGE_SIZE) {
       state.phase = 'match'
@@ -97,6 +125,7 @@ async function runPhases(
       if (page.length < PAGE_SIZE) {
         // Not on this list (or unsubscribed). Don't rescan for them every time.
         await markLookupFailed(Array.from(unmatched.values()))
+        run.referrers_not_found += unmatched.size
         break
       }
     }
@@ -104,16 +133,17 @@ async function runPhases(
     state.offset = 0
   }
 
-  return pushCounts(program, aweber, outOfTime)
+  return pushCounts(program, run, aweber, outOfTime)
 }
 
-async function recordConversions(program: ReferralProgram, page: { [k: string]: any }[]) {
+/** Returns how many new referrals were recorded. */
+async function recordConversions(program: ReferralProgram, page: { [k: string]: any }[]): Promise<number> {
   const admin = createAdminClient()
   const refField = program.aweber_ref_field!
   const referred = page
     .map((s) => ({ ...s, code: String(s.custom_fields?.[refField] ?? '').trim() }) as any)
     .filter((s) => /^[0-9a-z]{10}$/.test(s.code) && s.email)
-  if (referred.length === 0) return
+  if (referred.length === 0) return 0
 
   const { data: referrers, error } = await admin
     .from('referrers')
@@ -139,12 +169,14 @@ async function recordConversions(program: ReferralProgram, page: { [k: string]: 
       referred_id: hashes[0],
     })
   }
-  if (events.size === 0) return
+  if (events.size === 0) return 0
 
-  const { error: insertError } = await admin
+  const { data: added, error: insertError } = await admin
     .from('referral_events')
     .upsert(Array.from(events.values()), { onConflict: 'program_id,referred_id', ignoreDuplicates: true })
+    .select('id')
   if (insertError) throw new Error(insertError.message)
+  return added.length
 }
 
 /** Referrers with an unsent count and no known AWeber subscriber: external_id -> id */
@@ -190,7 +222,12 @@ async function markLookupFailed(ids: string[]) {
   }
 }
 
-async function pushCounts(program: ReferralProgram, aweber: AWeberClient, outOfTime: () => boolean) {
+async function pushCounts(
+  program: ReferralProgram,
+  run: RunProgress,
+  aweber: AWeberClient,
+  outOfTime: () => boolean
+) {
   const admin = createAdminClient()
   let lastId = '00000000-0000-0000-0000-000000000000'
 
@@ -220,6 +257,7 @@ async function pushCounts(program: ReferralProgram, aweber: AWeberClient, outOfT
         if (!personal) throw error
         console.error('Could not update referrer in AWeber:', referrer.id, error.message)
         await markLookupFailed([referrer.id])
+        run.referrers_not_found++
         continue
       }
       const { error: updateError } = await admin
@@ -227,6 +265,7 @@ async function pushCounts(program: ReferralProgram, aweber: AWeberClient, outOfT
         .update({ synced_count: referrer.conversion_count })
         .eq('id', referrer.id)
       if (updateError) throw new Error(updateError.message)
+      run.counts_updated++
     }
   }
 }
