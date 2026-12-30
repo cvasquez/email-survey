@@ -38,10 +38,13 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
   }, [supabase])
 
   const switchOrg = async (orgId: string) => {
-    await fetch(`/api/organizations/${orgId}`, { method: 'PUT' })
-    setCurrentOrgId(orgId)
-    router.refresh()
-    if (pathname !== '/dashboard') router.push('/dashboard')
+    const response = await fetch(`/api/organizations/${orgId}`, { method: 'PUT' })
+    if (!response.ok) {
+      alert('Could not switch teams. Please try again.')
+      return
+    }
+    // Pages load their data once, so do a full load to show the new team's
+    window.location.assign('/dashboard')
   }
 
   const handleLogout = async () => {
@@ -70,6 +73,7 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
               value={currentOrgId || ''}
               onChange={(e) => switchOrg(e.target.value)}
               className="wmd-orgswitch"
+              aria-label="Team"
             >
               {orgs.map((org) => (
                 <option key={org.id} value={org.id}>
@@ -599,10 +603,10 @@ const warmAppCSS = `
     flex-direction: row; align-items: center;
     padding: 14px 18px; gap: 14px;
   }
-  .wmd-side-top { flex-direction: row; flex: 1; align-items: center; gap: 14px; }
+  .wmd-side-top { flex-direction: row; flex-wrap: wrap; flex: 1; min-width: 0; align-items: center; gap: 14px; }
   .wmd-nav { flex-direction: row; gap: 4px; margin-top: 0; }
   .wmd-navitem span:not(.wmd-count) { display: none; }
-  .wmd-orgswitch { display: none; }
+  .wmd-orgswitch { order: 1; flex-basis: 100%; min-width: 0; }
   .wmd-side-foot { margin-top: 0; }
   .wmd-user { padding: 0; border-top: 0; }
   .wmd-user-info { display: none; }
