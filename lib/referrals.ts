@@ -11,6 +11,9 @@ export function emailHashes(email: string): string[] {
   return Array.from(new Set([md5(trimmed.toLowerCase()), md5(trimmed)]))
 }
 
+// AWeber previews and test emails have no subscriber, so they hash an empty email
+const EMPTY_MD5 = 'd41d8cd98f00b204e9800998ecf8427e'
+
 /**
  * Clean up a subscriber ID from an email link. Emails are hashed so we never
  * store them. Returns null for blanks and merge tags the ESP didn't fill in.
@@ -21,6 +24,7 @@ export function normalizeSubscriberId(raw: unknown): string | null {
   if (!value || value.length > 254) return null
   if (/[{}[\]<>]|\*\||\|\*|%%|^%.*%$/.test(value)) return null
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return emailHashes(value)[0]
+  if (value.toLowerCase() === EMPTY_MD5) return null
   if (/^[0-9a-f]{32}$/i.test(value)) return value.toLowerCase()
   return value
 }
