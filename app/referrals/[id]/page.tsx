@@ -149,11 +149,11 @@ export default function ReferralProgramPage() {
         <div className="wmd-card-head">
           <h2 className="wmd-card-h">Top referrers</h2>
           {stats.referrers > referrers.length && (
-            <div className="wmd-card-meta">Top {referrers.length} of {stats.referrers.toLocaleString()}. Export for the rest.</div>
+            <div className="wmd-card-meta">Showing {referrers.length} of {stats.referrers.toLocaleString()}. Export for the rest.</div>
           )}
         </div>
         {referrers.length === 0 ? (
-          <div className="wmd-list-empty">Nobody has opened their personal link yet.</div>
+          <div className="wmd-list-empty">{isAWeber ? 'No clicks or referrals yet.' : 'Nobody has opened their personal link yet.'}</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>

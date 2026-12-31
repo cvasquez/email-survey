@@ -68,8 +68,13 @@ export async function GET(request: Request, { params }: Context) {
         .eq('type', type)
         .eq('is_suspected_bot', false)
 
+    // AWeber programs give every subscriber a link, so leave out the ones nobody has used
+    const top = program.provider === 'aweber'
+      ? leaderboard().or('conversion_count.gt.0,click_count.gt.0')
+      : leaderboard()
+
     const [referrers, total, clicks, conversions, syncRuns] = await Promise.all([
-      leaderboard().limit(LEADERBOARD_SIZE),
+      top.limit(LEADERBOARD_SIZE),
       supabase.from('referrers').select('id', { count: 'exact', head: true }).eq('program_id', id),
       countEvents('click'),
       countEvents('conversion'),
