@@ -23,7 +23,7 @@ export async function setCurrentOrgId(orgId: string): Promise<void> {
 
 /**
  * Ensures the current authenticated user has a valid org context.
- * Creates a default org if none exists. Accepts pending invites.
+ * Creates a default org if none exists.
  * Returns { orgId, user } or throws if not authenticated.
  */
 export async function ensureOrg() {
@@ -34,9 +34,6 @@ export async function ensureOrg() {
   if (authError || !user) {
     throw new Error('Unauthorized')
   }
-
-  // Accept any pending invites for this user's email
-  await acceptPendingInvites(user.id, user.email!)
 
   // Check if cookie has a valid org
   let orgId = await getCurrentOrgId()
@@ -123,31 +120,4 @@ async function createDefaultOrg(userId: string, email: string): Promise<string> 
   }
 
   return newOrg.id
-}
-
-async function acceptPendingInvites(userId: string, email: string) {
-  const admin = createAdminClient()
-
-  const { data: invites } = await admin
-    .from('organization_invites')
-    .select('*')
-    .eq('email', email.toLowerCase())
-
-  if (!invites || invites.length === 0) return
-
-  for (const invite of invites) {
-    await admin
-      .from('organization_members')
-      .upsert({
-        organization_id: invite.organization_id,
-        user_id: userId,
-        role: invite.role,
-        invited_email: invite.email,
-      }, { onConflict: 'organization_id,user_id' })
-
-    await admin
-      .from('organization_invites')
-      .delete()
-      .eq('id', invite.id)
-  }
 }

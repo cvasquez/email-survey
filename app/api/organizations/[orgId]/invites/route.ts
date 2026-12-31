@@ -36,43 +36,18 @@ export async function POST(
     }
 
     // Check if email is already a member
-    const { data: existingMembers } = await admin
+    const { data: members } = await admin
       .from('organization_members')
-      .select('id, user_id')
+      .select('user_id')
       .eq('organization_id', orgId)
-
-    // Look up if a user with this email already exists
-    const { data: authList } = await admin.auth.admin.listUsers()
-    const existingUser = authList?.users?.find(
-      (u) => u.email?.toLowerCase() === email
+    const memberUsers = await Promise.all(
+      (members || []).map((m) => admin.auth.admin.getUserById(m.user_id))
     )
-
-    if (existingUser) {
-      const alreadyMember = existingMembers?.some(
-        (m) => m.user_id === existingUser.id
-      )
-      if (alreadyMember) {
-        return NextResponse.json({ error: 'User is already a member' }, { status: 400 })
-      }
-
-      // Add directly as member
-      const { error } = await admin
-        .from('organization_members')
-        .insert({
-          organization_id: orgId,
-          user_id: existingUser.id,
-          role,
-          invited_email: email,
-        })
-
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 })
-      }
-
-      return NextResponse.json({ status: 'added', email })
+    if (memberUsers.some(({ data }) => data?.user?.email?.toLowerCase() === email)) {
+      return NextResponse.json({ error: 'User is already a member' }, { status: 400 })
     }
 
-    // User doesn't exist yet — create a pending invite
+    // They join by accepting. The reply is the same whether or not they have an account.
     const { error } = await supabase
       .from('organization_invites')
       .insert({

@@ -13,6 +13,15 @@ export function formatAnswerValue(value: string): string {
 }
 
 /**
+ * Quote a CSV cell. Text from the public could start with a formula, so stop
+ * spreadsheets from running it.
+ */
+export function csvCell(value: string | number): string {
+  const text = String(value)
+  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`
+}
+
+/**
  * Format date to a readable string
  */
 export function formatDate(date: string | Date): string {

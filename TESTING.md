@@ -175,8 +175,8 @@ Test with multiple hash values to simulate different subscribers:
 ### Verify RLS Policies:
 1. Go to Supabase → Authentication → Policies
 2. Confirm policies exist for both tables:
-   - surveys: 4 policies (select, insert, update, delete)
-   - responses: 2 policies (insert anyone, select owners)
+   - surveys: 4 policies (select, insert, update, delete), all for team members
+   - responses: 1 policy (select, for team members)
 
 ## Common Issues
 

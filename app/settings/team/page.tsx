@@ -71,11 +71,7 @@ export default function TeamSettingsPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
 
-      if (data.status === 'added') {
-        setInviteMessage(`${data.email} has been added to the team.`)
-      } else {
-        setInviteMessage(`Backtalk doesn't email invites. Ask ${data.email} to sign up with that address at ${window.location.origin}/signup, and they'll join this team.`)
-      }
+      setInviteMessage(`Backtalk doesn't email invites. Ask ${data.email} to sign in or sign up with that address at ${window.location.origin}, then accept the invite.`)
       setInviteEmail('')
       fetchData()
     } catch (err: any) {
@@ -266,7 +262,7 @@ export default function TeamSettingsPage() {
             <section className="wmd-card" style={{ maxWidth: 720 }}>
               <div className="wmd-card-head">
                 <h2 className="wmd-card-h">Invite a teammate</h2>
-                <span className="wmd-card-meta">They&apos;ll get access on their next sign-in.</span>
+                <span className="wmd-card-meta">They&apos;ll get access once they accept.</span>
               </div>
               <form onSubmit={handleInvite} className="wmd-form" style={{ paddingBottom: 16 }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>

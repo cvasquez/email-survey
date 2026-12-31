@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 type OrgInfo = { id: string; name: string; role: string }
+type PendingInvite = { id: string; team: string }
 
 export function AppShell({ children, active }: { children: React.ReactNode; active?: 'surveys' | 'referrals' | 'team' | 'account' }) {
   const supabase = createClient()
@@ -14,6 +15,8 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
   const pathname = usePathname()
 
   const [orgs, setOrgs] = useState<OrgInfo[]>([])
+  const [invites, setInvites] = useState<PendingInvite[]>([])
+  const [answering, setAnswering] = useState(false)
   const [currentOrgId, setCurrentOrgId] = useState<string | null>(null)
   const [user, setUser] = useState<{ email: string | null; name: string | null } | null>(null)
 
@@ -24,6 +27,7 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
         if (data.organizations) {
           setOrgs(data.organizations)
           setCurrentOrgId(data.currentOrgId)
+          setInvites(data.pendingInvites)
         }
       })
       .catch(() => {})
@@ -45,6 +49,20 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
     }
     // Pages load their data once, so do a full load to show the new team's
     window.location.assign('/dashboard')
+  }
+
+  const answerInvite = async (invite: PendingInvite, accept: boolean) => {
+    setAnswering(true)
+    try {
+      const response = await fetch(`/api/invites/${invite.id}`, { method: accept ? 'POST' : 'DELETE' })
+      if (!response.ok) throw new Error((await response.json()).error)
+      if (accept) window.location.assign('/dashboard')
+      else setInvites((prev) => prev.filter((i) => i.id !== invite.id))
+    } catch (err: any) {
+      alert(err.message)
+    } finally {
+      setAnswering(false)
+    }
   }
 
   const handleLogout = async () => {
@@ -136,7 +154,18 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
         </div>
       </aside>
 
-      <main className="wmd-main">{children}</main>
+      <main className="wmd-main">
+        {invites.map((invite) => (
+          <section key={invite.id} className="wmd-card wmd-invite">
+            <p>You&apos;ve been invited to join <strong>{invite.team}</strong>. Only accept if you know who invited you.</p>
+            <div>
+              <button className="wmd-btn-primary wmd-btn-sm" disabled={answering} onClick={() => answerInvite(invite, true)}>Accept</button>
+              <button className="wmd-btn-ghost wmd-btn-sm" disabled={answering} onClick={() => answerInvite(invite, false)}>Decline</button>
+            </div>
+          </section>
+        ))}
+        {children}
+      </main>
     </div>
   )
 }
@@ -445,6 +474,10 @@ const warmAppCSS = `
   flex-shrink: 0;
 }
 .wmd-link-copy:hover { background: #fff; }
+
+/* Team invites */
+.wmd-invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; font-size: 14px; overflow-wrap: anywhere; }
+.wmd-invite > div { display: flex; gap: 8px; }
 
 /* Two-col grid */
 .wmd-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }

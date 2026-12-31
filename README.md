@@ -190,7 +190,7 @@ The `{{subscriber.email | hash_md5}}` template variable is replaced by AWeber wi
 
 ### `responses` table
 - Stores survey responses with answer_value, free_response, hash_md5
-- RLS: Anyone can INSERT (public submission), only survey owners can SELECT
+- RLS: Only members of the survey's team can SELECT. Public submissions go through the server.
 
 See [supabase-schema.sql](supabase-schema.sql) for full schema.
 

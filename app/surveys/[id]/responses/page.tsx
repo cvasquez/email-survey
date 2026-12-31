@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { formatDate } from '@/lib/utils'
+import { csvCell, formatDate } from '@/lib/utils'
 import type { Response, Survey } from '@/types/database'
 import { AppShell } from '@/app/components/app-shell'
 import { ResponseMap } from '@/app/components/response-map'
@@ -237,7 +237,7 @@ export default function ResponsesPage() {
     const rows = activeResponses.map((r) => [
       r.created_at,
       r.answer_value,
-      (r.free_response || '').replace(/"/g, '""'),
+      r.free_response || '',
       r.respondent_name || '',
       r.hash_md5 || '',
       r.ip_address || '',
@@ -247,7 +247,7 @@ export default function ResponsesPage() {
     ])
     const csvContent = [
       headers.join(','),
-      ...rows.map((row) => row.map((cell) => `"${cell}"`).join(',')),
+      ...rows.map((row) => row.map(csvCell).join(',')),
     ].join('\n')
 
     const blob = new Blob([csvContent], { type: 'text/csv' })
