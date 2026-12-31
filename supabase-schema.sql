@@ -151,10 +151,7 @@ CREATE POLICY "Members can view org members"
   TO authenticated
   USING (organization_id IN (SELECT get_user_org_ids()));
 
-CREATE POLICY "Owners can add members"
-  ON organization_members FOR INSERT
-  TO authenticated
-  WITH CHECK (organization_id IN (SELECT get_user_owner_org_ids()));
+-- No INSERT policy: people join by accepting an invite, through the server
 
 CREATE POLICY "Owners or self can remove members"
   ON organization_members FOR DELETE
@@ -187,10 +184,7 @@ CREATE POLICY "Owners can delete invites"
 -- RLS: Surveys (org-based access)
 -- ============================================================
 
-CREATE POLICY "Anyone can view active surveys"
-  ON surveys FOR SELECT
-  TO anon
-  USING (is_active = true);
+-- No public SELECT policy: the server returns single surveys by link ID
 
 CREATE POLICY "Org members can view surveys"
   ON surveys FOR SELECT
@@ -216,9 +210,7 @@ CREATE POLICY "Org members can delete surveys"
 -- RLS: Responses
 -- ============================================================
 
-CREATE POLICY "Anyone can submit responses"
-  ON responses FOR INSERT
-  WITH CHECK (true);
+-- No INSERT or UPDATE policies: public submissions go through the server
 
 CREATE POLICY "Org members can view responses"
   ON responses FOR SELECT

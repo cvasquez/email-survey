@@ -1,17 +1,28 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { ensureOrg, getCurrentOrgId } from '@/lib/org'
 
 export async function GET() {
   try {
-    await ensureOrg()
+    const { user } = await ensureOrg()
     const supabase = await createClient()
     const currentOrgId = await getCurrentOrgId()
 
-    const { data: memberships, error } = await supabase
-      .from('organization_members')
-      .select('organization_id, role, organizations(id, name)')
-      .order('created_at', { ascending: true })
+    const [{ data: memberships, error }, { data: invites, error: invitesError }] = await Promise.all([
+      supabase
+        .from('organization_members')
+        .select('organization_id, role, organizations(id, name)')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true }),
+      // RLS only shows invites to the team that sent them
+      createAdminClient()
+        .from('organization_invites')
+        .select('id, organizations(name)')
+        .eq('email', user.email!.toLowerCase())
+        .order('created_at', { ascending: true }),
+    ])
+    if (invitesError) console.error('Could not load invites:', invitesError)
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
@@ -28,7 +39,11 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({ organizations, currentOrgId })
+    return NextResponse.json({
+      organizations,
+      currentOrgId,
+      pendingInvites: (invites || []).map((i: any) => ({ id: i.id, team: i.organizations.name })),
+    })
   } catch (error: any) {
     if (error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -58,7 +73,6 @@ export async function POST(request: Request) {
     }
 
     // Use admin client to add owner (RLS requires existing membership)
-    const { createAdminClient } = await import('@/lib/supabase/admin')
     const admin = createAdminClient()
     await admin
       .from('organization_members')

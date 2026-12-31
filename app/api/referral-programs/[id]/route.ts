@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { ensureOrg } from '@/lib/org'
 import { parseHttpUrl } from '@/lib/referrals'
+import { csvCell } from '@/lib/utils'
 
 type Context = { params: Promise<{ id: string }> }
 
@@ -14,12 +15,6 @@ function handleError(error: any) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   return NextResponse.json({ error: error.message }, { status: 500 })
-}
-
-// IDs come from public links, so stop spreadsheets from running them as formulas
-function csvCell(value: string | number) {
-  const text = String(value)
-  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`
 }
 
 export async function GET(request: Request, { params }: Context) {

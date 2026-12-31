@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { ensureOrg } from '@/lib/org'
 
@@ -8,7 +9,8 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const supabase = await createClient()
+    // RLS has no public access to surveys, so nobody can list them
+    const supabase = createAdminClient()
 
     // Public endpoint - no auth required
     // Fetch survey by unique_link_id (used in URLs) — only return fields needed by the public form
@@ -16,6 +18,7 @@ export async function GET(
       .from('surveys')
       .select('id, title, is_active, require_name, question, answer_options')
       .eq('unique_link_id', id)
+      .eq('is_active', true)
       .single()
 
     if (error || !survey) {

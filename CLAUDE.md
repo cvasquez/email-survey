@@ -52,15 +52,15 @@ Surveys belong to organizations, not individual users. `ensureOrg()` in [lib/org
 - Reads org ID from an `org-id` cookie
 - Falls back to the user's first org membership
 - Auto-creates a default org if none exists
-- Auto-accepts pending invites on each request
+
+Pending invites are returned by GET `/api/organizations` and accepted or declined in the app shell through `/api/invites/[id]`. Never add someone to an org without their consent.
 
 ### Supabase Client Variants
 
-Four clients in `lib/supabase/`, each for a different context:
+Three clients in `lib/supabase/`, each for a different context:
 - **`server.ts`** — SSR client using request cookies (respects RLS). Use in Server Components and API routes for authenticated queries.
 - **`admin.ts`** — Service role client (bypasses RLS). Only for server-side operations that need to skip RLS: response insertion from public form, org membership checks that would cause RLS recursion, bot detection updates.
 - **`client.ts`** — Browser client. Used in Client Components.
-- **`anon.ts`** — Stateless anon client for unauthenticated server operations.
 
 ### Bot Detection
 
@@ -81,7 +81,7 @@ Subscriber IDs are ESP IDs or md5 email hashes; raw emails are hashed before sto
 ### API Patterns
 
 - **Error responses**: Always `{ error: string }` with appropriate HTTP status codes.
-- **Public routes** (POST `/api/responses`, GET `/api/surveys/[id]`): Use `createAdminClient()` to bypass RLS.
+- **Public routes** (POST `/api/responses`, GET `/api/surveys/[id]`): Use `createAdminClient()`. RLS gives the public (anon) role no access to any table; keep it that way.
 - **Protected routes**: Call `ensureOrg()` first; catch blocks check `error.message === 'Unauthorized'` and return 401.
 - **IP detection**: `x-forwarded-for` (first entry) with `x-real-ip` fallback.
 
