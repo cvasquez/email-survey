@@ -56,10 +56,12 @@ export async function POST(request: Request) {
       const listId = String(body.aweber_list_id || '')
       const refField = String(body.aweber_ref_field || 'referred_by').trim()
       const countField = String(body.aweber_count_field || 'referral_count').trim()
+      const shareField = String(body.aweber_share_field || 'share_code').trim()
       if (!/^\d+$/.test(listId)) {
         return NextResponse.json({ error: 'Choose an AWeber list' }, { status: 400 })
       }
-      if (![refField, countField].every((f) => /^[\w -]{1,50}$/.test(f)) || refField === countField) {
+      const fields = [refField, countField, shareField]
+      if (!fields.every((f) => /^[\w -]{1,50}$/.test(f)) || new Set(fields).size < fields.length) {
         return NextResponse.json(
           { error: 'Custom field names must be different, using only letters, numbers, spaces, - and _' },
           { status: 400 }
@@ -67,8 +69,13 @@ export async function POST(request: Request) {
       }
       const aweber = await AWeberClient.forOrg(orgId)
       if (!aweber) return NextResponse.json({ error: 'Connect AWeber first' }, { status: 400 })
-      await aweber.ensureCustomFields(listId, [refField, countField])
-      aweberFields = { aweber_list_id: listId, aweber_ref_field: refField, aweber_count_field: countField }
+      await aweber.ensureCustomFields(listId, fields)
+      aweberFields = {
+        aweber_list_id: listId,
+        aweber_ref_field: refField,
+        aweber_count_field: countField,
+        aweber_share_field: shareField,
+      }
     }
 
     const supabase = await createClient()
@@ -87,7 +94,7 @@ export async function POST(request: Request) {
 
     if (error?.code === '23505') {
       return NextResponse.json(
-        { error: 'Another program already uses that count field on this list. Pick a different field name.' },
+        { error: 'Another program already uses that count or share code field on this list. Pick different field names.' },
         { status: 409 }
       )
     }

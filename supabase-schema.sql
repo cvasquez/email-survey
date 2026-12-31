@@ -267,6 +267,10 @@ CREATE TABLE referral_programs (
   aweber_list_id TEXT,
   aweber_ref_field TEXT,
   aweber_count_field TEXT,
+  -- Where each subscriber's share code is saved (AWeber programs only)
+  aweber_share_field TEXT NOT NULL DEFAULT 'share_code',
+  -- When every subscriber was last checked for a share code
+  codes_checked_at TIMESTAMP WITH TIME ZONE,
   last_synced_at TIMESTAMP WITH TIME ZONE,
   sync_locked_at TIMESTAMP WITH TIME ZONE,
   sync_state JSONB,
@@ -276,7 +280,9 @@ CREATE TABLE referral_programs (
     OR (aweber_list_id IS NOT NULL AND aweber_ref_field IS NOT NULL AND aweber_count_field IS NOT NULL)
   ),
   -- Two programs writing different counts to one field would overwrite each other
-  UNIQUE (organization_id, aweber_list_id, aweber_count_field)
+  UNIQUE (organization_id, aweber_list_id, aweber_count_field),
+  CONSTRAINT referral_programs_share_field_key
+    UNIQUE (organization_id, aweber_list_id, aweber_share_field)
 );
 
 CREATE TABLE referrers (
@@ -285,6 +291,8 @@ CREATE TABLE referrers (
   program_id UUID REFERENCES referral_programs(id) ON DELETE CASCADE NOT NULL,
   external_id TEXT NOT NULL,
   share_code TEXT UNIQUE NOT NULL,
+  -- A code made by the signup page after share_code was already set. Both work.
+  signup_code TEXT UNIQUE,
   click_count INTEGER NOT NULL DEFAULT 0,
   conversion_count INTEGER NOT NULL DEFAULT 0,
   -- The count last written to AWeber
@@ -409,6 +417,7 @@ CREATE TABLE referral_sync_runs (
   referrals_found INTEGER NOT NULL DEFAULT 0,
   counts_updated INTEGER NOT NULL DEFAULT 0,
   referrers_not_found INTEGER NOT NULL DEFAULT 0,
+  links_added INTEGER NOT NULL DEFAULT 0,
   error TEXT
 );
 

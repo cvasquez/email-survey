@@ -5,29 +5,59 @@ export function hubLink(baseUrl: string, program: ReferralProgram, esp: 'aweber'
   return `${baseUrl}/r/${program.link_id}/me?id=${id}`
 }
 
+const customField = (name: string) => `subscriber.custom_field['${name}']`
+
+/** The signup page's address, ready for a share code to be added to the end. */
+function signupUrlPrefix(program: ReferralProgram) {
+  const url = new URL(program.destination_url)
+  url.searchParams.delete('ref')
+  url.hash = ''
+  return `${url}${url.search ? '&' : '?'}ref=`
+}
+
+/** Email, AWeber: the subscriber's own link, or their share page if they have no code yet. */
+export function shareLinkSnippet(baseUrl: string, program: ReferralProgram) {
+  const code = customField(program.aweber_share_field)
+  return `{% if ${code} %}${signupUrlPrefix(program)}{{ ${code} }}{% else %}${hubLink(baseUrl, program, 'aweber')}{% endif %}`
+}
+
+/** Email, AWeber: link for a "Share on Facebook" button. Without a code it shares the plain signup page. */
+export function facebookLink(program: ReferralProgram) {
+  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(signupUrlPrefix(program))}{{ ${customField(program.aweber_share_field)} }}`
+}
+
 /**
- * Signup page, AWeber: remember ?ref= and submit it with every email form.
+ * Signup page, AWeber: remember ?ref= and submit it with every email form,
+ * along with a new share code so the welcome email can include their link.
  * Forms can be injected late by AWeber's form script, hence the observer.
  */
 export function aweberSignupSnippet(program: ReferralProgram) {
   const key = JSON.stringify(`bt_ref_${program.link_id}`)
-  const field = JSON.stringify(`custom ${program.aweber_ref_field}`)
+  const refField = JSON.stringify(`custom ${program.aweber_ref_field}`)
+  const codeField = JSON.stringify(`custom ${program.aweber_share_field}`)
   return `<script>
 (function () {
-  var key = ${key}, field = ${field}, ref = new URLSearchParams(location.search).get('ref');
+  var key = ${key}, ref = new URLSearchParams(location.search).get('ref');
   try { if (ref) localStorage.setItem(key, ref); else ref = localStorage.getItem(key); } catch (e) {}
-  if (!ref) return;
+  // The new subscriber's own share code
+  var code = Array.from(crypto.getRandomValues(new Uint32Array(10)), function (n) {
+    return (n % 36).toString(36);
+  }).join('');
+  function set(form, name, value) {
+    var input = form.querySelector('input[name="' + name + '"]');
+    if (!input) {
+      input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      form.appendChild(input);
+    }
+    if (input.value !== value) input.value = value;
+  }
   function fill() {
     document.querySelectorAll('form').forEach(function (form) {
       if (!form.querySelector('input[name="email"]')) return;
-      var input = form.querySelector('input[name="' + field + '"]');
-      if (!input) {
-        input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = field;
-        form.appendChild(input);
-      }
-      if (input.value !== ref) input.value = ref;
+      set(form, ${codeField}, code);
+      if (ref) set(form, ${refField}, ref);
     });
   }
   fill();
@@ -64,6 +94,6 @@ export function pixelThankYouSnippet(baseUrl: string, program: ReferralProgram) 
 }
 
 export function countSnippet(program: ReferralProgram) {
-  const variable = `subscriber.custom_field['${program.aweber_count_field}']`
+  const variable = customField(program.aweber_count_field!)
   return `{% if ${variable} %}You've referred {{ ${variable} }} so far.{% endif %}`
 }

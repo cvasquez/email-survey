@@ -21,6 +21,7 @@ export default function NewReferralProgramPage() {
   const [listId, setListId] = useState('')
   const [refField, setRefField] = useState('referred_by')
   const [countField, setCountField] = useState('referral_count')
+  const [shareField, setShareField] = useState('share_code')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -61,6 +62,7 @@ export default function NewReferralProgramPage() {
             aweber_list_id: listId,
             aweber_ref_field: refField,
             aweber_count_field: countField,
+            aweber_share_field: shareField,
           }),
         }),
       })
@@ -157,7 +159,11 @@ export default function NewReferralProgramPage() {
               <div className="wmd-form-row">
                 <label className="wmd-form-label" htmlFor="ref-field">Custom field for who referred them</label>
                 <input id="ref-field" className="wmd-form-input" required value={refField} onChange={(e) => setRefField(e.target.value)} />
-                <span className="wmd-form-hint">We&apos;ll add both fields to your AWeber list if they don&apos;t exist yet.</span>
+              </div>
+              <div className="wmd-form-row">
+                <label className="wmd-form-label" htmlFor="share-field">Custom field for their share code</label>
+                <input id="share-field" className="wmd-form-input" required value={shareField} onChange={(e) => setShareField(e.target.value)} />
+                <span className="wmd-form-hint">We&apos;ll add these fields to your AWeber list if they don&apos;t exist yet.</span>
               </div>
             </>
           )}
