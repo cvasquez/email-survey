@@ -1,18 +1,21 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isSuspectedBot } from '@/lib/bot-detection'
-import { getClientIp } from '@/lib/referrals'
+import { getClientIp, isCode } from '@/lib/referrals'
 
 /** Share link: log the click, then send the friend to the signup page. */
 export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params
   const supabase = createAdminClient()
 
-  const { data: referrer } = await supabase
-    .from('referrers')
-    .select('id, program_id, referral_programs(destination_url, is_active)')
-    .eq('share_code', code)
-    .maybeSingle()
+  // Checked first because the code goes into the filter
+  const { data: referrer } = isCode(code)
+    ? await supabase
+        .from('referrers')
+        .select('id, program_id, referral_programs(destination_url, is_active)')
+        .or(`share_code.eq.${code},signup_code.eq.${code}`)
+        .maybeSingle()
+    : { data: null }
   const program = referrer?.referral_programs as unknown as
     { destination_url: string; is_active: boolean } | undefined
 

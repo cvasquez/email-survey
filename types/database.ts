@@ -68,13 +68,15 @@ export type CreateResponseInput = {
 }
 
 export type ReferralSyncState = {
-  phase: 'conversions' | 'match' | 'push'
+  phase: 'conversions' | 'match' | 'push' | 'codes'
   offset: number
+  /** Place in the check that every subscriber has a share code. Unset when it isn't due. */
+  codes_offset?: number
   since: string
   started_at: string
   run?: Pick<
     ReferralSyncRun,
-    'id' | 'trigger' | 'subscribers_checked' | 'referrals_found' | 'counts_updated' | 'referrers_not_found'
+    'id' | 'trigger' | 'subscribers_checked' | 'referrals_found' | 'counts_updated' | 'referrers_not_found' | 'links_added'
   >
 }
 
@@ -89,6 +91,7 @@ export type ReferralSyncRun = {
   referrals_found: number
   counts_updated: number
   referrers_not_found: number
+  links_added: number
   error: string | null
 }
 
@@ -104,6 +107,8 @@ export type ReferralProgram = {
   aweber_list_id: string | null
   aweber_ref_field: string | null
   aweber_count_field: string | null
+  aweber_share_field: string
+  codes_checked_at: string | null
   last_synced_at: string | null
   sync_locked_at: string | null
   sync_state: ReferralSyncState | null
@@ -116,6 +121,7 @@ export type Referrer = {
   program_id: string
   external_id: string
   share_code: string
+  signup_code: string | null
   click_count: number
   conversion_count: number
   synced_count: number

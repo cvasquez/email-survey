@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { AWeberClient, AWeberError } from '@/lib/aweber'
-import { emailHashes } from '@/lib/referrals'
+import { AWeberClient, AWeberError, type AWeberSubscriber } from '@/lib/aweber'
+import { createCode, emailHashes, isCode } from '@/lib/referrals'
 import type { ReferralProgram, ReferralSyncRun, ReferralSyncState } from '@/types/database'
 
 const PAGE_SIZE = 100
@@ -9,16 +9,22 @@ const DAY = 24 * 60 * 60 * 1000
 // Re-read recent signups each time, to catch people who confirm late
 const OVERLAP_DAYS = 7
 const LOOKUP_RETRY_DAYS = 7
+// Checking every subscriber is slow on big lists, and new ones are covered daily
+const CODES_CHECK_DAYS = 7
+// Don't let a long check of the whole list hold up new referrals
+const CODES_RESTART_HOURS = 12
 
 type RunProgress = NonNullable<ReferralSyncState['run']>
 
-export type SyncResult = { status: 'done' | 'partial' | 'busy'; error?: string }
+export type SyncResult = { status: 'done' | 'partial' | 'busy'; error?: string; rateLimited?: boolean }
 
 /**
- * Sync one AWeber program, in three phases:
- *   conversions: read new subscribers and credit the referrer in their ref field
+ * Sync one AWeber program, in four phases:
+ *   conversions: read new subscribers, save their share codes, and credit the
+ *                referrer in their ref field
  *   match:       find which subscriber each referrer is (we only know a hash)
  *   push:        write changed counts to the referrers' count field
+ *   codes:       weekly, give every subscriber a share code who has none
  *
  * Stops at the deadline or on a rate limit, saving its place for the next run.
  */
@@ -39,9 +45,16 @@ export async function syncReferralProgram(
   const sinceMs = program.last_synced_at
     ? Date.parse(program.last_synced_at) - OVERLAP_DAYS * DAY
     : Date.parse(program.created_at) - DAY
-  const state: ReferralSyncState = program.sync_state ?? {
+  const saved = program.sync_state
+  const resume = saved && !(
+    saved.phase === 'codes' && Date.parse(saved.started_at) < Date.now() - CODES_RESTART_HOURS * 60 * 60 * 1000
+  )
+  const codesDue =
+    !program.codes_checked_at || Date.parse(program.codes_checked_at) < Date.now() - CODES_CHECK_DAYS * DAY
+  const state: ReferralSyncState = resume ? saved : {
     phase: 'conversions',
     offset: 0,
+    codes_offset: saved?.codes_offset ?? (codesDue ? 0 : undefined),
     since: new Date(sinceMs).toISOString().slice(0, 10),
     started_at: new Date().toISOString(),
   }
@@ -52,7 +65,9 @@ export async function syncReferralProgram(
     referrals_found: 0,
     counts_updated: 0,
     referrers_not_found: 0,
+    links_added: 0,
   })
+  run.links_added ??= 0 // syncs started before this was counted
 
   let result: SyncResult
   try {
@@ -62,7 +77,11 @@ export async function syncReferralProgram(
     result = { status: done ? 'done' : 'partial' }
   } catch (error: any) {
     if (error instanceof AWeberError && error.rateLimited) {
-      result = { status: 'partial', error: 'AWeber rate limit reached. The sync will continue from here next time.' }
+      result = {
+        status: 'partial',
+        rateLimited: true,
+        error: 'AWeber rate limit reached. The sync will continue from here next time.',
+      }
     } else {
       console.error('Referral sync failed:', programId, error)
       result = { status: 'partial', error: error.message }
@@ -75,7 +94,11 @@ export async function syncReferralProgram(
       sync_locked_at: null,
       sync_error: result.error ?? null,
       sync_state: result.status === 'done' ? null : state,
-      ...(result.status === 'done' ? { last_synced_at: state.started_at } : {}),
+      // Referrals and counts are up to date once only the share code check is left
+      ...(result.status === 'done' || state.phase === 'codes' ? { last_synced_at: state.started_at } : {}),
+      ...(result.status === 'done' && state.codes_offset !== undefined
+        ? { codes_checked_at: new Date().toISOString() }
+        : {}),
     })
     .eq('id', programId)
   if (saveError) throw new Error(saveError.message)
@@ -103,10 +126,18 @@ async function runPhases(
   const outOfTime = () => Date.now() >= deadline
   const listId = program.aweber_list_id!
 
+  if (state.phase === 'conversions' && state.offset === 0) {
+    // Programs made before share codes don't have this field on their list yet
+    await aweber.ensureCustomFields(listId, [program.aweber_share_field])
+  }
+
   while (state.phase === 'conversions') {
     if (outOfTime()) return false
     const page = await aweber.findSubscribers(listId, state.offset, PAGE_SIZE, state.since)
+    // First, so a friend's signup can be credited to a code from this same page
+    const codes = await registerCodes(program, page)
     run.referrals_found += await recordConversions(program, page)
+    if (!(await writeCodes(program, codes, run, aweber, outOfTime))) return false
     run.subscribers_checked += page.length
     state.offset += page.length
     if (page.length < PAGE_SIZE) {
@@ -133,7 +164,130 @@ async function runPhases(
     state.offset = 0
   }
 
-  return pushCounts(program, run, aweber, outOfTime)
+  if (state.phase === 'push') {
+    if (!(await pushCounts(program, run, aweber, outOfTime))) return false
+    state.phase = 'codes'
+  }
+
+  while (state.codes_offset !== undefined) {
+    if (outOfTime()) return false
+    const page = await aweber.findSubscribers(listId, state.codes_offset, PAGE_SIZE)
+    const codes = await registerCodes(program, page)
+    if (!(await writeCodes(program, codes, run, aweber, outOfTime))) return false
+    state.codes_offset += page.length
+    if (page.length < PAGE_SIZE) break
+  }
+  return true
+}
+
+type CodeToWrite = { link: string; code: string }
+
+/**
+ * Make sure each subscriber is a referrer. The signup page puts a new code in
+ * their share field, which may already be in an email, so keep it if it's free.
+ * Returns the subscribers whose field in AWeber needs updating.
+ */
+async function registerCodes(program: ReferralProgram, page: AWeberSubscriber[]): Promise<CodeToWrite[]> {
+  const admin = createAdminClient()
+  const subscribers = page
+    .filter((s) => s.email)
+    .map((s) => ({
+      ...s,
+      hashes: emailHashes(s.email),
+      field: String(s.custom_fields?.[program.aweber_share_field] ?? '').trim(),
+    }))
+  if (subscribers.length === 0) return []
+
+  const { data: known, error } = await admin
+    .from('referrers')
+    .select('id, external_id, share_code, signup_code')
+    .eq('program_id', program.id)
+    .in('external_id', subscribers.flatMap((s) => s.hashes))
+  if (error) throw new Error(error.message)
+  const byHash = new Map((known || []).map((r) => [r.external_id, r]))
+
+  const fields = Array.from(new Set(subscribers.map((s) => s.field).filter(isCode)))
+  const taken = new Set<string>()
+  if (fields.length > 0) {
+    // Codes are unique across programs
+    const { data, error: takenError } = await admin
+      .from('referrers')
+      .select('share_code, signup_code')
+      .or(`share_code.in.(${fields}),signup_code.in.(${fields})`)
+    if (takenError) throw new Error(takenError.message)
+    for (const r of data) {
+      taken.add(r.share_code)
+      if (r.signup_code) taken.add(r.signup_code)
+    }
+  }
+
+  const added = new Map<string, { share_code: string }>()
+  const writes: CodeToWrite[] = []
+  for (const s of subscribers) {
+    const usable = isCode(s.field) && !taken.has(s.field)
+    if (usable) taken.add(s.field)
+
+    let referrer: { share_code: string } | undefined
+    const existing = s.hashes.map((hash) => byHash.get(hash)).find(Boolean)
+    if (existing) {
+      referrer = existing
+      if (usable) {
+        const { error: updateError } = await admin
+          .from('referrers')
+          .update({ signup_code: s.field })
+          .eq('id', existing.id)
+        if (updateError) throw new Error(updateError.message)
+      }
+    } else if (!added.has(s.hashes[0])) {
+      const subscribedAt = Date.parse(s.subscribed_at || '')
+      const row = {
+        program_id: program.id,
+        external_id: s.hashes[0],
+        share_code: usable ? s.field : createCode(),
+        email: s.email,
+        aweber_subscriber_link: s.self_link,
+        // Their link has worked since they signed up; earlier signups aren't their referrals
+        created_at: new Date(usable && subscribedAt ? subscribedAt : Date.now()).toISOString(),
+      }
+      added.set(row.external_id, row)
+      referrer = row
+    }
+    if (referrer && referrer.share_code !== s.field) writes.push({ link: s.self_link, code: referrer.share_code })
+  }
+
+  if (added.size > 0) {
+    // Fails if someone just opened their share page for the first time; the next sync retries
+    const { error: insertError } = await admin.from('referrers').insert(Array.from(added.values()))
+    if (insertError) throw new Error(insertError.message)
+  }
+  return writes
+}
+
+/** Returns false if time ran out. Finished ones are skipped when the page is read again. */
+async function writeCodes(
+  program: ReferralProgram,
+  codes: CodeToWrite[],
+  run: RunProgress,
+  aweber: AWeberClient,
+  outOfTime: () => boolean
+): Promise<boolean> {
+  for (const { link, code } of codes) {
+    if (outOfTime()) return false
+    try {
+      await aweber.setCustomField(link, program.aweber_share_field, code)
+    } catch (error) {
+      if (!isPersonal(error)) throw error
+      console.error('Could not save share code in AWeber:', link, error.message)
+      continue
+    }
+    run.links_added++
+  }
+  return true
+}
+
+/** One deleted or unsubscribed person shouldn't block everyone else. */
+function isPersonal(error: unknown): error is AWeberError {
+  return error instanceof AWeberError && [400, 404, 405].includes(error.status)
 }
 
 /** Returns how many new referrals were recorded. */
@@ -142,16 +296,17 @@ async function recordConversions(program: ReferralProgram, page: { [k: string]: 
   const refField = program.aweber_ref_field!
   const referred = page
     .map((s) => ({ ...s, code: String(s.custom_fields?.[refField] ?? '').trim() }) as any)
-    .filter((s) => /^[0-9a-z]{10}$/.test(s.code) && s.email)
+    .filter((s) => isCode(s.code) && s.email)
   if (referred.length === 0) return 0
 
+  const codes = Array.from(new Set(referred.map((s) => s.code)))
   const { data: referrers, error } = await admin
     .from('referrers')
-    .select('id, created_at, external_id, share_code')
+    .select('id, created_at, external_id, share_code, signup_code')
     .eq('program_id', program.id)
-    .in('share_code', Array.from(new Set(referred.map((s) => s.code))))
+    .or(`share_code.in.(${codes}),signup_code.in.(${codes})`)
   if (error) throw new Error(error.message)
-  const byCode = new Map((referrers || []).map((r) => [r.share_code, r]))
+  const byCode = new Map((referrers || []).flatMap((r) => [[r.share_code, r], [r.signup_code, r]]))
 
   const events = new Map<string, object>()
   for (const subscriber of referred) {
@@ -255,9 +410,7 @@ async function pushCounts(
           referrer.aweber_subscriber_link!, program.aweber_count_field!, String(referrer.conversion_count)
         )
       } catch (error) {
-        // One deleted or unsubscribed person shouldn't block everyone else
-        const personal = error instanceof AWeberError && [400, 404, 405].includes(error.status)
-        if (!personal) throw error
+        if (!isPersonal(error)) throw error
         console.error('Could not update referrer in AWeber:', referrer.id, error.message)
         await markLookupFailed([referrer.id])
         run.referrers_not_found++

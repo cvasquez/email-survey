@@ -3,6 +3,8 @@ import { customAlphabet } from 'nanoid'
 
 export const createCode = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 10)
 
+export const isCode = (value: string) => /^[0-9a-z]{10}$/.test(value)
+
 const md5 = (value: string) => createHash('md5').update(value).digest('hex')
 
 /** We can't tell whether an ESP lowercases before hashing, so match either form. */
