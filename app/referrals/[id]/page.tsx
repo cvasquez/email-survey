@@ -215,7 +215,7 @@ export default function ReferralProgramPage() {
               />
               <Snippet
                 title="5. Show the count in an email"
-                hint="The field is blank until someone’s first referral, so this shows nothing for them."
+                hint="The field is blank until someone’s first referral, so this shows nothing for them. At that point the sync also tags them first-referral, which you can use to start an automation."
                 code={countSnippet(program)}
               />
             </>

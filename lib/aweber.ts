@@ -225,14 +225,18 @@ export class AWeberClient {
 
   /**
    * Set one custom field. AWeber may clear custom fields that are missing from
-   * an update, so read the current ones and send them all back.
+   * an update, so read the current ones and send them all back. Can add a tag
+   * in the same update; AWeber keeps the subscriber's other tags.
    */
-  async setCustomField(subscriberLink: string, name: string, value: string) {
+  async setCustomField(subscriberLink: string, name: string, value: string, addTag?: string) {
     const subscriber: AWeberSubscriber = await (await this.request(subscriberLink)).json()
     await this.request(subscriberLink, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ custom_fields: { ...subscriber.custom_fields, [name]: value } }),
+      body: JSON.stringify({
+        custom_fields: { ...subscriber.custom_fields, [name]: value },
+        ...(addTag && { tags: { add: [addTag] } }),
+      }),
     })
   }
 }

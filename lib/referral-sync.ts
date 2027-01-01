@@ -5,6 +5,7 @@ import { createCode, emailHashes, isCode } from '@/lib/referrals'
 import type { ReferralProgram, ReferralSyncRun, ReferralSyncState } from '@/types/database'
 
 const PAGE_SIZE = 100
+const FIRST_REFERRAL_TAG = 'first-referral'
 const DAY = 24 * 60 * 60 * 1000
 // Re-read recent signups each time, to catch people who confirm late
 const OVERLAP_DAYS = 7
@@ -23,7 +24,8 @@ export type SyncResult = { status: 'done' | 'partial' | 'busy'; error?: string; 
  *   conversions: read new subscribers, save their share codes, and credit the
  *                referrer in their ref field
  *   match:       find which subscriber each referrer is (we only know a hash)
- *   push:        write changed counts to the referrers' count field
+ *   push:        write changed counts to the referrers' count field, and tag
+ *                those with their first referral
  *   codes:       weekly, give every subscriber a share code who has none
  *
  * Stops at the deadline or on a rate limit, saving its place for the next run.
@@ -392,7 +394,7 @@ async function pushCounts(
   while (true) {
     const { data: referrers, error } = await admin
       .from('referrers')
-      .select('id, conversion_count, aweber_subscriber_link')
+      .select('id, conversion_count, synced_count, aweber_subscriber_link')
       .eq('program_id', program.id)
       .eq('needs_sync', true)
       .not('aweber_subscriber_link', 'is', null)
@@ -407,7 +409,11 @@ async function pushCounts(
       lastId = referrer.id
       try {
         await aweber.setCustomField(
-          referrer.aweber_subscriber_link!, program.aweber_count_field!, String(referrer.conversion_count)
+          referrer.aweber_subscriber_link!,
+          program.aweber_count_field!,
+          String(referrer.conversion_count),
+          // Only once, so a tag someone removes in AWeber stays removed
+          referrer.synced_count === 0 ? FIRST_REFERRAL_TAG : undefined
         )
       } catch (error) {
         if (!isPersonal(error)) throw error
