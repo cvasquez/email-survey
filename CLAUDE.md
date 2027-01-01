@@ -72,6 +72,8 @@ POST `/api/responses` deduplicates by `hash_md5` (AWeber subscriber hash) if pre
 
 ### Referral Tracking
 
+Clicks are counted by the `/r/[shareCode]` redirect and, for links straight to an AWeber program's signup page, by its snippet calling GET `/api/referrals/visit`. That endpoint skips repeats within 30 minutes, so a redirected visitor isn't counted twice.
+
 Programs have a `provider`:
 - **`pixel`** (any ESP) — the thank-you page snippet calls GET `/api/referrals/convert`.
 - **`aweber`** — [lib/referral-sync.ts](lib/referral-sync.ts) reads new subscribers' ref custom field and writes each referrer's total to a count custom field, tagging them `first-referral` the first time. It also gives every subscriber a share code in a third field, so emails can link straight to the signup page with `?ref=`. The signup snippet creates codes for new subscribers, and the sync registers them (`referrers.share_code`, or `signup_code` if they already had one). Runs daily from `vercel.json` or via "Sync now", and is resumable (`sync_state`). Each sync is logged in `referral_sync_runs`. The convert endpoint rejects these programs.
