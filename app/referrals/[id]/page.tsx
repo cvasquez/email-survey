@@ -113,7 +113,7 @@ export default function ReferralProgramPage() {
 
       <section className="wmd-stat-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         <Stat label="Referrals" value={stats.conversions} note={isAWeber ? 'confirmed subscribers' : 'signups'} />
-        <Stat label="Clicks" value={stats.clicks} note={isAWeber ? 'on share page links, bots excluded' : 'on share links, bots excluded'} />
+        <Stat label="Clicks" value={stats.clicks} note="on share links, bots excluded" />
         <Stat label="Referrers" value={stats.referrers} note={isAWeber ? 'have a personal link' : 'opened their personal link'} />
       </section>
 
@@ -195,8 +195,8 @@ export default function ReferralProgramPage() {
             <>
               <Snippet
                 title="1. Add this to your signup page"
-                hint="It passes the referral along with your AWeber form, and gives each new subscriber their own link in time for your welcome email. Replace any older version. The form must be part of the page, not in an iframe."
-                code={aweberSignupSnippet(program)}
+                hint="It counts clicks on share links, passes the referral along with your AWeber form, and gives each new subscriber their own link in time for your welcome email. Replace any older version. The form must be part of the page, not in an iframe."
+                code={aweberSignupSnippet(baseUrl, program)}
               />
               <Snippet
                 title="2. Show their share link in your emails"
@@ -205,7 +205,7 @@ export default function ReferralProgramPage() {
               />
               <Snippet
                 title="3. Add a “Share on Facebook” button"
-                hint="Use this as the button’s link. Clicks on links shared from emails aren’t counted, but signups are."
+                hint="Use this as the button’s link."
                 code={facebookLink(program)}
               />
               <Snippet
