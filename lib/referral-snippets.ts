@@ -29,19 +29,16 @@ export function facebookLink(program: ReferralProgram) {
 /**
  * Signup page, AWeber: remember ?ref= and submit it with every email form,
  * along with a new share code so the welcome email can include their link.
- * Also reports the visit, since links in emails skip Backtalk's own redirect.
+ * It can't report visits: AWeber landing pages reject scripts that name other hosts.
  * Forms can be injected late by AWeber's form script, hence the observer.
  */
-export function aweberSignupSnippet(baseUrl: string, program: ReferralProgram) {
+export function aweberSignupSnippet(program: ReferralProgram) {
   const key = JSON.stringify(`bt_ref_${program.link_id}`)
   const refField = JSON.stringify(`custom ${program.aweber_ref_field}`)
   const codeField = JSON.stringify(`custom ${program.aweber_share_field}`)
-  const visitUrl = JSON.stringify(`${baseUrl}/api/referrals/visit?program=${program.link_id}`)
   return `<script>
 (function () {
   var key = ${key}, ref = new URLSearchParams(location.search).get('ref');
-  // Count the click
-  if (ref) new Image().src = ${visitUrl} + '&ref=' + encodeURIComponent(ref);
   try { if (ref) localStorage.setItem(key, ref); else ref = localStorage.getItem(key); } catch (e) {}
   // The new subscriber's own share code
   var code = Array.from(crypto.getRandomValues(new Uint32Array(10)), function (n) {

@@ -72,7 +72,7 @@ POST `/api/responses` deduplicates by `hash_md5` (AWeber subscriber hash) if pre
 
 ### Referral Tracking
 
-Clicks are counted by the `/r/[shareCode]` redirect and, for links straight to an AWeber program's signup page, by its snippet calling GET `/api/referrals/visit`. That endpoint skips repeats within 30 minutes, so a redirected visitor isn't counted twice.
+Clicks are counted by the `/r/[shareCode]` redirect. Links straight to an AWeber program's signup page aren't counted: AWeber landing pages reject inline scripts that name other hosts, so the signup snippet must not call Backtalk. GET `/api/referrals/visit` can count such visits (skipping repeats within 30 minutes) from pages that allow it, but no snippet uses it.
 
 Programs have a `provider`:
 - **`pixel`** (any ESP) — the thank-you page snippet calls GET `/api/referrals/convert`.
