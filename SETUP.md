@@ -61,7 +61,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## 7. Referral Tracking
 
-Existing installs: run [migrations/003-add-referrals.sql](migrations/003-add-referrals.sql), [migrations/004-add-referral-sync-runs.sql](migrations/004-add-referral-sync-runs.sql), [migrations/005-add-referrer-email.sql](migrations/005-add-referrer-email.sql) and [migrations/008-add-share-links.sql](migrations/008-add-share-links.sql) in the Supabase SQL Editor. New installs get these tables from `supabase-schema.sql`.
+Existing installs: run [migrations/003-add-referrals.sql](migrations/003-add-referrals.sql), [migrations/004-add-referral-sync-runs.sql](migrations/004-add-referral-sync-runs.sql), [migrations/005-add-referrer-email.sql](migrations/005-add-referrer-email.sql) and [migrations/008-add-share-links.sql](migrations/008-add-share-links.sql) in the Supabase SQL Editor. New installs get these tables from `supabase-schema.sql`. To tag people who made a referral before the `first-referral` tag was added, run [migrations/009-tag-past-referrers.sql](migrations/009-tag-past-referrers.sql) after deploying.
 
 That's all you need for "Another email provider" programs. For AWeber programs:
 
