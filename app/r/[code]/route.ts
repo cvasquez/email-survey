@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { isSuspectedBot } from '@/lib/bot-detection'
-import { getClientIp, isCode } from '@/lib/referrals'
+import { recordClick } from '@/lib/referral-events'
+import { isCode } from '@/lib/referrals'
 
 /** Share link: log the click, then send the friend to the signup page. */
 export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
@@ -26,17 +26,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   const destination = new URL(program.destination_url)
   if (program.is_active) {
     destination.searchParams.set('ref', code)
-    const userAgent = request.headers.get('user-agent')
-    const { error } = await supabase.from('referral_events').insert({
-      program_id: referrer.program_id,
-      referrer_id: referrer.id,
-      type: 'click',
-      ip_address: getClientIp(request),
-      user_agent: userAgent,
-      is_suspected_bot: isSuspectedBot(userAgent),
-    })
-    // Never strand the visitor over a stats failure
-    if (error) console.error('Error recording referral click:', error)
+    try {
+      await recordClick(supabase, request, referrer)
+    } catch (error) {
+      // Never strand the visitor over a stats failure
+      console.error('Error recording referral click:', error)
+    }
   }
 
   return NextResponse.redirect(destination, { status: 302, headers: { 'Cache-Control': 'no-store' } })

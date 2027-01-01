@@ -1,8 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isSuspectedBot } from '@/lib/bot-detection'
+import { pixelResponse } from '@/lib/referral-events'
 import { getClientIp, normalizeSubscriberId } from '@/lib/referrals'
-
-const GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
 
 /**
  * Public tracking pixel for the thank-you page (any ESP). Always returns an
@@ -16,9 +15,7 @@ export async function GET(request: Request) {
     console.error('Unexpected error in GET /api/referrals/convert:', error)
     result = 'error'
   }
-  return new Response(GIF, {
-    headers: { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store', 'X-Referral-Result': result },
-  })
+  return pixelResponse(result)
 }
 
 async function recordConversion(request: Request): Promise<string> {
