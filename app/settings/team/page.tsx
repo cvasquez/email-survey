@@ -70,7 +70,7 @@ export default function TeamSettingsPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
 
-      setInviteMessage(`Backtalk doesn't email invites. Ask ${data.email} to sign in or sign up with that address at ${window.location.origin}, then accept the invite.`)
+      setInviteMessage(`Invite added for ${data.email}. Follow the steps under Pending invites to get them in.`)
       setInviteEmail('')
       fetchData()
     } catch (err: any) {
@@ -226,6 +226,20 @@ export default function TeamSettingsPage() {
               <div className="wmd-card-head">
                 <h2 className="wmd-card-h">Pending invites</h2>
                 <span className="wmd-card-meta">{invites.length} pending</span>
+              </div>
+              <div className="wmd-card-body" style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--ink-2)', borderBottom: '1px solid var(--line-2)' }}>
+                <p style={{ margin: 0 }}>
+                  <strong style={{ color: 'var(--ink)' }}>Backtalk doesn&apos;t email invites, so you&apos;ll need to tell them.</strong>{' '}
+                  Ask each person to:
+                </p>
+                <ol style={{ listStyle: 'decimal', margin: '8px 0 0', paddingLeft: 20 }}>
+                  <li>
+                    Go to <strong>{window.location.origin}/login</strong> and sign in, or create an account, using the
+                    exact email address listed below.
+                  </li>
+                  <li>If they&apos;re new, click the link in the confirmation email.</li>
+                  <li>Click <strong>Accept</strong> on the invite at the top of the page.</li>
+                </ol>
               </div>
               <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {invites.map((invite) => (
