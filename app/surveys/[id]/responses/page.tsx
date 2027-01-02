@@ -1,13 +1,15 @@
 'use client'
 
+import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { csvCell, formatDate } from '@/lib/utils'
 import type { Response, Survey } from '@/types/database'
 import { AppShell } from '@/app/components/app-shell'
-import { ResponseMap } from '@/app/components/response-map'
-import html2canvas from 'html2canvas'
+
+// Loaded after the page, so the results don't wait for the map code
+const ResponseMap = dynamic(() => import('@/app/components/response-map').then((m) => m.ResponseMap), { ssr: false })
 
 function parseUserAgent(ua: string | null): string {
   if (!ua) return '-'
@@ -29,7 +31,6 @@ export default function ResponsesPage() {
   const params = useParams()
   const router = useRouter()
   const surveyId = params.id as string
-  const supabase = createClient()
 
   const distRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<HTMLDivElement>(null)
@@ -52,25 +53,15 @@ export default function ResponsesPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (!user) {
+        const response = await fetch(`/api/surveys/${surveyId}/responses`)
+        if (response.status === 401) {
           router.push('/login')
           return
         }
-
-        const { data: surveyData, error: surveyError } = await supabase
-          .from('surveys')
-          .select('*')
-          .eq('id', surveyId)
-          .single()
-
-        if (surveyError || !surveyData) throw new Error('Survey not found')
-        setSurvey(surveyData)
-
-        const responseData = await fetch(`/api/surveys/${surveyId}/responses`)
-        const responseJson = await responseData.json()
-        if (!responseData.ok) throw new Error(responseJson.error || 'Failed to fetch responses')
-        setResponses(responseJson.responses)
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Failed to fetch responses')
+        setSurvey(data.survey)
+        setResponses(data.responses)
       } catch (err: any) {
         setError(err.message)
       } finally {
@@ -79,7 +70,7 @@ export default function ResponsesPage() {
     }
 
     fetchData()
-  }, [surveyId, supabase, router])
+  }, [surveyId, router])
 
   const flash = (key: string) => {
     setCopiedKey(key)
@@ -291,6 +282,7 @@ export default function ResponsesPage() {
     if (!ref.current) return
     const buttons = ref.current.querySelectorAll<HTMLElement>('[data-html2canvas-ignore]')
     buttons.forEach((btn) => (btn.style.visibility = 'hidden'))
+    const { default: html2canvas } = await import('html2canvas')
     const canvas = await html2canvas(ref.current, { backgroundColor: '#ffffff', scale: 2 })
     buttons.forEach((btn) => (btn.style.visibility = ''))
     const url = canvas.toDataURL('image/png')
@@ -317,7 +309,7 @@ export default function ResponsesPage() {
           <div className="wmd-card-body">
             <h1 className="wmd-pageh" style={{ fontSize: 24 }}>Couldn&apos;t load this survey</h1>
             <p className="wmd-pagedeck">{error || 'Survey not found.'}</p>
-            <a className="wmd-btn-primary" href="/dashboard" style={{ marginTop: 16, display: 'inline-flex' }}>← Back to surveys</a>
+            <Link className="wmd-btn-primary" href="/dashboard" style={{ marginTop: 16, display: 'inline-flex' }}>← Back to surveys</Link>
           </div>
         </div>
       </AppShell>
@@ -332,7 +324,7 @@ export default function ResponsesPage() {
       <header className="wmd-pagehead">
         <div>
           <div className="wmd-crumbs">
-            <a href="/dashboard">Surveys</a>
+            <Link href="/dashboard">Surveys</Link>
             <span className="wmd-crumb-sep">/</span>
             <span style={{ color: 'var(--ink-2)', textTransform: 'none', letterSpacing: 0, fontSize: 13 }}>{survey.title}</span>
           </div>

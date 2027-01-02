@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { AppShell } from '@/app/components/app-shell'
@@ -45,7 +46,7 @@ export default function NewSurveyPage() {
       <header className="wmd-pagehead">
         <div>
           <div className="wmd-crumbs">
-            <a href="/dashboard">Surveys</a>
+            <Link href="/dashboard">Surveys</Link>
             <span className="wmd-crumb-sep">/</span>
             <span style={{ color: 'var(--ink-2)', textTransform: 'none', letterSpacing: 0, fontSize: 13 }}>New</span>
           </div>
@@ -149,7 +150,7 @@ export default function NewSurveyPage() {
             <button type="submit" disabled={loading} className="wmd-btn-primary">
               {loading ? 'Creating…' : 'Create survey'}
             </button>
-            <a href="/dashboard" className="wmd-btn-ghost">Cancel</a>
+            <Link href="/dashboard" className="wmd-btn-ghost">Cancel</Link>
           </div>
         </form>
       </section>

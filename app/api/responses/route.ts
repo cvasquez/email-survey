@@ -5,6 +5,41 @@ import type { CreateResponseInput } from '@/types/database'
 import { ensureOrg } from '@/lib/org'
 import { isSuspectedBot } from '@/lib/bot-detection'
 
+/** Location from IP (falls back to the server's IP). Best effort; never blocks a response. */
+async function lookUpLocation(ip: string | null): Promise<string | null> {
+  try {
+    const geoUrl = ip
+      ? `http://ip-api.com/json/${ip}?fields=city,regionName,country`
+      : `http://ip-api.com/json/?fields=city,regionName,country`
+    const geoRes = await fetch(geoUrl, { signal: AbortSignal.timeout(3000) })
+    if (!geoRes.ok) return null
+    const geo = await geoRes.json()
+    if (!geo.city || !geo.country) return null
+    return [geo.city, geo.regionName, geo.country].filter(Boolean).join(', ')
+  } catch {
+    return null
+  }
+}
+
+/** Same subscriber hash, or without one, the same IP address within 24 hours. */
+async function findExistingResponse(
+  supabase: ReturnType<typeof createAdminClient>,
+  body: CreateResponseInput,
+  ip: string | null
+) {
+  const hash = body.hash_md5?.trim()
+  if (!hash && !ip) return null
+
+  const query = supabase.from('responses').select('*').eq('survey_id', body.survey_id)
+  const { data } = await (hash
+    ? query.eq('hash_md5', hash)
+    : query
+        .eq('ip_address', ip!)
+        .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+  ).maybeSingle()
+  return data
+}
+
 export async function POST(request: Request) {
   try {
     // Use admin client to bypass RLS for public response submissions
@@ -19,12 +54,20 @@ export async function POST(request: Request) {
       )
     }
 
-    // Verify survey exists and is active
-    const { data: survey, error: surveyError } = await supabase
-      .from('surveys')
-      .select('id, is_active, require_name')
-      .eq('id', body.survey_id)
-      .single()
+    // Get IP address and user agent for tracking
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip')
+    const userAgent = request.headers.get('user-agent')
+    const suspectedBot = isSuspectedBot(userAgent)
+
+    const [{ data: survey, error: surveyError }, location, existingResponse] = await Promise.all([
+      supabase
+        .from('surveys')
+        .select('id, is_active')
+        .eq('id', body.survey_id)
+        .single(),
+      lookUpLocation(ip),
+      findExistingResponse(supabase, body, ip),
+    ])
 
     if (surveyError || !survey) {
       return NextResponse.json({ error: 'Survey not found' }, { status: 404 })
@@ -35,59 +78,6 @@ export async function POST(request: Request) {
         { error: 'Survey is not accepting responses' },
         { status: 400 }
       )
-    }
-
-    // Get IP address and user agent for tracking
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip')
-    const userAgent = request.headers.get('user-agent')
-
-    // Look up location from IP (falls back to server IP if no client IP available)
-    let location: string | null = null
-    try {
-      const geoUrl = ip
-        ? `http://ip-api.com/json/${ip}?fields=city,regionName,country`
-        : `http://ip-api.com/json/?fields=city,regionName,country`
-      const geoRes = await fetch(geoUrl)
-      if (geoRes.ok) {
-        const geo = await geoRes.json()
-        if (geo.city && geo.country) {
-          const parts = [geo.city, geo.regionName, geo.country].filter(Boolean)
-          location = parts.join(', ')
-        }
-      }
-    } catch {
-      // Geolocation is best-effort, don't block response submission
-    }
-
-    // Bot detection
-    const suspectedBot = isSuspectedBot(userAgent)
-
-    // HYBRID DEDUPLICATION
-    let existingResponse = null
-
-    if (body.hash_md5?.trim()) {
-      // If hash_md5 exists, check for existing response by hash_md5
-      const { data } = await supabase
-        .from('responses')
-        .select('*')
-        .eq('survey_id', body.survey_id)
-        .eq('hash_md5', body.hash_md5.trim())
-        .maybeSingle()
-
-      existingResponse = data
-    } else if (ip) {
-      // If no hash_md5, check by IP address (within last 24 hours)
-      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-
-      const { data } = await supabase
-        .from('responses')
-        .select('*')
-        .eq('survey_id', body.survey_id)
-        .eq('ip_address', ip)
-        .gte('created_at', twentyFourHoursAgo)
-        .maybeSingle()
-
-      existingResponse = data
     }
 
     if (existingResponse) {

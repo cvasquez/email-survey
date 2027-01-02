@@ -79,12 +79,12 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
       <style>{warmAppCSS}</style>
       <aside className="wmd-side">
         <div className="wmd-side-top">
-          <a href="/dashboard" className="wmd-logo">
+          <Link href="/dashboard" className="wmd-logo">
             <span className="wmd-logomark" aria-hidden="true">
               <Image src="/backtalk-icon.svg" alt="" width={22} height={22} />
             </span>
             <span>Backtalk</span>
-          </a>
+          </Link>
 
           {orgs.length > 1 && (
             <select
@@ -102,13 +102,13 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
           )}
 
           <nav className="wmd-nav">
-            <a className={'wmd-navitem ' + (activeKey === 'surveys' ? 'on' : '')} href="/dashboard">
+            <Link className={'wmd-navitem ' + (activeKey === 'surveys' ? 'on' : '')} href="/dashboard">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="4" width="18" height="16" rx="3" />
                 <path d="M7 9h10M7 13h7M7 17h4" />
               </svg>
               <span>Surveys</span>
-            </a>
+            </Link>
             <Link className={'wmd-navitem ' + (activeKey === 'referrals' ? 'on' : '')} href="/referrals">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="18" cy="5" r="3" />
@@ -118,21 +118,21 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
               </svg>
               <span>Referrals</span>
             </Link>
-            <a className={'wmd-navitem ' + (activeKey === 'team' ? 'on' : '')} href="/settings/team">
+            <Link className={'wmd-navitem ' + (activeKey === 'team' ? 'on' : '')} href="/settings/team">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="9" cy="8" r="3" />
                 <circle cx="17" cy="10" r="2.5" />
                 <path d="M3 19c0-3 3-5 6-5s6 2 6 5" />
               </svg>
               <span>Team</span>
-            </a>
-            <a className={'wmd-navitem ' + (activeKey === 'account' ? 'on' : '')} href="/settings/account">
+            </Link>
+            <Link className={'wmd-navitem ' + (activeKey === 'account' ? 'on' : '')} href="/settings/account">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" />
               </svg>
               <span>Account</span>
-            </a>
+            </Link>
           </nav>
         </div>
 
