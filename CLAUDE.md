@@ -28,7 +28,7 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase (PostgreSQL, Auth
 - **`/surveys/new`** — Create survey form.
 - **`/surveys/[id]/responses`** — Analytics dashboard with charts, geo map, filtering, inline title editing, CSV/PNG export.
 - **`/referrals`, `/referrals/new`, `/referrals/[id]`** — Referral programs: setup snippets, leaderboard, CSV export.
-- **`/r/[linkId]/me?id=`** — Public hub where a subscriber gets their share link (light-themed). **`/r/[shareCode]`** logs a click and redirects to the program's signup page with `?ref=`.
+- **`/r/[linkId]/me?id=`** — Public hub where a subscriber gets their share link (light-themed). The server only reads; the browser creates missing links, so email scanners don't. **`/r/[shareCode]`** logs a click and redirects to the program's signup page with `?ref=`.
 - **`/settings/account`, `/settings/team`** — User and team management.
 - **`/login`, `/signup`, `/forgot-password`, `/resend-verification`, `/auth/confirm`** — Auth flows.
 

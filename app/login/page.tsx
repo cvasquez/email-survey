@@ -55,7 +55,7 @@ export default function LoginPage() {
         <label className="wma-field">
           <span className="wma-label-row">
             <span className="wma-label">Password</span>
-            <a href="/forgot-password" className="wma-forgot">Forgot password?</a>
+            <Link href="/forgot-password" className="wma-forgot">Forgot password?</Link>
           </span>
           <input
             type="password"
@@ -72,12 +72,12 @@ export default function LoginPage() {
         </button>
 
         <p className="wma-alt">
-          New here? <a href="/signup">Create an account.</a>
+          New here? <Link href="/signup">Create an account.</Link>
         </p>
         <p className="wma-alt" style={{ marginTop: 0 }}>
-          <a href="/resend-verification" style={{ color: 'var(--ink-3)', fontWeight: 500 }}>
+          <Link href="/resend-verification" style={{ color: 'var(--ink-3)', fontWeight: 500 }}>
             Resend verification email
-          </a>
+          </Link>
         </p>
       </form>
     </AuthShell>

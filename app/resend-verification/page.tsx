@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { AuthShell } from '@/app/components/auth-shell'
 
@@ -30,7 +31,7 @@ export default function ResendVerificationPage() {
   return (
     <AuthShell>
       <form className="wma-form" onSubmit={handleResend}>
-        <a className="wma-back" href="/login">← Back to sign in</a>
+        <Link className="wma-back" href="/login">← Back to sign in</Link>
         <h1 className="wma-h1">Resend verification.</h1>
         <p className="wma-deck">
           Didn&apos;t catch the first one? We&apos;ll fire off another verification link.
@@ -64,7 +65,7 @@ export default function ResendVerificationPage() {
         )}
 
         <p className="wma-alt">
-          Already verified? <a href="/login">Sign in.</a>
+          Already verified? <Link href="/login">Sign in.</Link>
         </p>
       </form>
     </AuthShell>

@@ -3,22 +3,31 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { ensureOrg } from '@/lib/org'
 
+/** Members and pending invites. Use `current` as the ID for the team in use. */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ orgId: string }> }
 ) {
   try {
-    const { orgId } = await params
-    await ensureOrg()
+    const { orgId: requestedId } = await params
+    const { orgId: currentId } = await ensureOrg()
+    const orgId = requestedId === 'current' ? currentId : requestedId
     const supabase = await createClient()
     const admin = createAdminClient()
 
     // RLS ensures only org members can view
-    const { data: members, error } = await supabase
-      .from('organization_members')
-      .select('id, user_id, role, created_at, invited_email')
-      .eq('organization_id', orgId)
-      .order('created_at', { ascending: true })
+    const [{ data: members, error }, { data: invites }] = await Promise.all([
+      supabase
+        .from('organization_members')
+        .select('id, user_id, role, created_at, invited_email')
+        .eq('organization_id', orgId)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('organization_invites')
+        .select('id, email, role, created_at')
+        .eq('organization_id', orgId)
+        .order('created_at', { ascending: true }),
+    ])
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
@@ -34,13 +43,6 @@ export async function GET(
         }
       })
     )
-
-    // Get pending invites
-    const { data: invites } = await supabase
-      .from('organization_invites')
-      .select('id, email, role, created_at')
-      .eq('organization_id', orgId)
-      .order('created_at', { ascending: true })
 
     return NextResponse.json({ members: membersWithEmail, invites: invites || [] })
   } catch (error: any) {

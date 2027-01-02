@@ -95,7 +95,7 @@ export default function SignupPage() {
           <a href="#">Privacy Policy</a>.
         </p>
         <p className="wma-alt">
-          Already have an account? <a href="/login">Sign in.</a>
+          Already have an account? <Link href="/login">Sign in.</Link>
         </p>
       </form>
     </AuthShell>

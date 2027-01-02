@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { AuthShell } from '@/app/components/auth-shell'
 
@@ -32,7 +33,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell>
       <form className="wma-form" onSubmit={handleReset}>
-        <a className="wma-back" href="/login">← Back to sign in</a>
+        <Link className="wma-back" href="/login">← Back to sign in</Link>
         <h1 className="wma-h1">Reset your password.</h1>
         <p className="wma-deck">
           Enter your email and we&apos;ll send you a link. The whole flow takes about 30 seconds.
@@ -66,7 +67,7 @@ export default function ForgotPasswordPage() {
         )}
 
         <p className="wma-alt">
-          Remembered it? <a href="/login">Sign in.</a>
+          Remembered it? <Link href="/login">Sign in.</Link>
         </p>
       </form>
     </AuthShell>
