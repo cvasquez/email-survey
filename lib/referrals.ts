@@ -49,6 +49,6 @@ export function getClientIp(request: Request): string | null {
   )
 }
 
-export function getAppUrl(request: Request): string {
+export function getAppUrl(request: { url: string }): string {
   return (process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).replace(/\/$/, '')
 }

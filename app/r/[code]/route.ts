@@ -1,9 +1,9 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { recordClick } from '@/lib/referral-events'
 import { isCode } from '@/lib/referrals'
 
-/** Share link: log the click, then send the friend to the signup page. */
+/** Share link: send the friend to the signup page, and log the click. */
 export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params
   const supabase = createAdminClient()
@@ -26,12 +26,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   const destination = new URL(program.destination_url)
   if (program.is_active) {
     destination.searchParams.set('ref', code)
-    try {
-      await recordClick(supabase, request, referrer)
-    } catch (error) {
-      // Never strand the visitor over a stats failure
-      console.error('Error recording referral click:', error)
-    }
+    // The visitor doesn't wait for this, and isn't stranded if it fails
+    after(async () => {
+      try {
+        await recordClick(supabase, request, referrer)
+      } catch (error) {
+        console.error('Error recording referral click:', error)
+      }
+    })
   }
 
   return NextResponse.redirect(destination, { status: 302, headers: { 'Cache-Control': 'no-store' } })

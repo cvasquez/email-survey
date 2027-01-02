@@ -30,8 +30,11 @@ export default function TeamSettingsPage() {
 
   const fetchData = async () => {
     try {
-      const orgsRes = await fetch('/api/organizations')
-      const orgsData = await orgsRes.json()
+      const [orgsRes, membersRes] = await Promise.all([
+        fetch('/api/organizations'),
+        fetch('/api/organizations/current/members'),
+      ])
+      const [orgsData, membersData] = await Promise.all([orgsRes.json(), membersRes.json()])
       if (!orgsRes.ok) throw new Error(orgsData.error)
 
       const currentOrg = orgsData.organizations?.find((o: OrgInfo) => o.id === orgsData.currentOrgId)
@@ -40,13 +43,9 @@ export default function TeamSettingsPage() {
         setOrgName(currentOrg.name)
       }
 
-      if (orgsData.currentOrgId) {
-        const membersRes = await fetch(`/api/organizations/${orgsData.currentOrgId}/members`)
-        const membersData = await membersRes.json()
-        if (membersRes.ok) {
-          setMembers(membersData.members || [])
-          setInvites(membersData.invites || [])
-        }
+      if (membersRes.ok) {
+        setMembers(membersData.members || [])
+        setInvites(membersData.invites || [])
       }
     } catch (err: any) {
       setError(err.message)

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { findHub, findHubProgram } from '@/lib/referral-hub'
 import { createCode, getAppUrl, normalizeSubscriberId } from '@/lib/referrals'
 
 /** Public: get (or create) a subscriber's share link and referral count. */
@@ -12,12 +13,7 @@ export async function POST(request: Request) {
     }
 
     const supabase = createAdminClient()
-    const { data: program } = await supabase
-      .from('referral_programs')
-      .select('id, name, is_active, provider')
-      .eq('link_id', body.program)
-      .maybeSingle()
-
+    const program = await findHubProgram(supabase, body.program)
     if (!program) return NextResponse.json({ error: 'Referral program not found' }, { status: 404 })
     if (!program.is_active) {
       return NextResponse.json({ error: 'This referral program has ended' }, { status: 400 })
@@ -33,21 +29,9 @@ export async function POST(request: Request) {
       )
     if (insertError) throw new Error(insertError.message)
 
-    const { data: referrer, error } = await supabase
-      .from('referrers')
-      .select('share_code, conversion_count')
-      .eq('program_id', program.id)
-      .eq('external_id', externalId)
-      .single()
-    if (error) throw new Error(error.message)
-
-    return NextResponse.json({
-      name: program.name,
-      share_url: `${getAppUrl(request)}/r/${referrer.share_code}`,
-      referral_count: referrer.conversion_count,
-      // AWeber referrals are counted by the daily sync, others right away
-      updates_daily: program.provider === 'aweber',
-    })
+    const hub = await findHub(supabase, program, externalId, getAppUrl(request))
+    if (!hub) throw new Error('Referrer missing after insert')
+    return NextResponse.json(hub)
   } catch (error: any) {
     console.error('Unexpected error in POST /api/referrals/hub:', error)
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })
