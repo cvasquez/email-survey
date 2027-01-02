@@ -1,12 +1,19 @@
 'use client'
 
+import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { formatDate } from '@/lib/utils'
 import type { Survey } from '@/types/database'
 import { AppShell } from '@/app/components/app-shell'
 
-type SurveyRow = Survey & { response_count: number; comment_count: number }
+// The chart library is large, so don't hold up the survey list for it
+const ResponsesPerSurveyCard = dynamic(() => import('./responses-chart'), {
+  ssr: false,
+  loading: () => <section className="wmd-card" style={{ height: 325 }} />,
+})
+
+export type SurveyRow = Survey & { response_count: number; comment_count: number }
 type FilterKey = 'all' | 'active' | 'inactive'
 
 export default function DashboardPage() {
@@ -96,7 +103,7 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="wmd-pageactions">
-          <a className="wmd-btn-primary" href="/surveys/new">+ New survey</a>
+          <Link className="wmd-btn-primary" href="/surveys/new">+ New survey</Link>
         </div>
       </header>
 
@@ -174,7 +181,7 @@ export default function DashboardPage() {
           {!loading && !error && filteredSurveys.length === 0 && (
             <div className="wmd-list-empty">
               {surveys.length === 0
-                ? <>No surveys yet. <a href="/surveys/new" style={{ color: 'var(--accent)', fontWeight: 600 }}>Create your first one →</a></>
+                ? <>No surveys yet. <Link href="/surveys/new" style={{ color: 'var(--accent)', fontWeight: 600 }}>Create your first one →</Link></>
                 : 'No surveys match your filter.'}
             </div>
           )}
@@ -185,10 +192,10 @@ export default function DashboardPage() {
                 <span className={'wmd-status wmd-status-' + (survey.is_active ? 'live' : 'paused')} title={survey.is_active ? 'Active' : 'Paused'}>
                   <span className="wmd-status-dot" />
                 </span>
-                <a href={`/surveys/${survey.id}/responses`}>
+                <Link href={`/surveys/${survey.id}/responses`} prefetch={false}>
                   <div className="wmd-row-title">{survey.title}</div>
                   <div className="wmd-row-sub">{survey.is_active ? 'Live' : 'Paused'} · {formatDate(survey.created_at)}</div>
-                </a>
+                </Link>
               </div>
               <div className="wmd-c-num wmd-row-big">{survey.response_count.toLocaleString()}</div>
               <div className="wmd-c-num wmd-row-mid">{survey.comment_count.toLocaleString()}</div>
@@ -202,9 +209,9 @@ export default function DashboardPage() {
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
                   )}
                 </button>
-                <a href={`/surveys/${survey.id}/responses`} className="wmd-row-menu" title="View responses">
+                <Link href={`/surveys/${survey.id}/responses`} prefetch={false} className="wmd-row-menu" title="View responses">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14" /><path d="M13 5l7 7-7 7" /></svg>
-                </a>
+                </Link>
                 <button
                   onClick={() => deleteSurvey(survey.id, survey.title)}
                   disabled={deletingId === survey.id}
@@ -225,104 +232,5 @@ export default function DashboardPage() {
         )}
       </section>
     </AppShell>
-  )
-}
-
-function ResponsesPerSurveyCard({ surveys }: { surveys: SurveyRow[] }) {
-  const data = useMemo(() => {
-    return [...surveys]
-      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-      .map((s) => ({
-        name: s.title.length > 22 ? s.title.slice(0, 22) + '…' : s.title,
-        created: formatDate(s.created_at),
-        responses: s.response_count,
-        comments: s.comment_count,
-      }))
-  }, [surveys])
-
-  return (
-    <section className="wmd-card">
-      <div className="wmd-card-head">
-        <div>
-          <h2 className="wmd-card-h">Responses &amp; comments by survey</h2>
-          <div className="wmd-card-meta">Ordered by creation date · {data.length} survey{data.length === 1 ? '' : 's'}</div>
-        </div>
-        <div className="wmd-hbar-legend" style={{ marginTop: 0 }}>
-          <span><span className="wmd-leg" style={{ background: '#e66b67' }} /> Responses</span>
-          <span><span className="wmd-leg" style={{ background: '#2a1a10' }} /> Comments</span>
-        </div>
-      </div>
-      <div style={{ padding: '20px 18px 18px' }}>
-        <ResponsiveContainer width="100%" height={220}>
-          <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-            <CartesianGrid vertical={false} stroke="rgba(42,26,16,0.08)" strokeDasharray="3 4" />
-            <XAxis
-              dataKey="name"
-              tick={{ fill: '#6b4f3f', fontSize: 12 }}
-              tickLine={false}
-              axisLine={{ stroke: 'rgba(42,26,16,0.1)' }}
-              interval={0}
-              angle={data.length > 5 ? -25 : 0}
-              textAnchor={data.length > 5 ? 'end' : 'middle'}
-              height={data.length > 5 ? 64 : 32}
-            />
-            <YAxis
-              tick={{ fill: '#a68b7a', fontSize: 11 }}
-              tickLine={false}
-              axisLine={false}
-              width={36}
-            />
-            <Tooltip content={<DashTooltip />} cursor={{ stroke: '#d6c8b6', strokeDasharray: '3 3' }} />
-            <Line
-              type="monotone"
-              dataKey="responses"
-              name="Responses"
-              stroke="#e66b67"
-              strokeWidth={2.5}
-              dot={{ r: 4, fill: '#e66b67', strokeWidth: 0 }}
-              activeDot={{ r: 6, fill: '#e66b67', strokeWidth: 2, stroke: '#fff' }}
-            />
-            <Line
-              type="monotone"
-              dataKey="comments"
-              name="Comments"
-              stroke="#2a1a10"
-              strokeWidth={2}
-              dot={{ r: 3.5, fill: '#2a1a10', strokeWidth: 0 }}
-              activeDot={{ r: 5.5, fill: '#2a1a10', strokeWidth: 2, stroke: '#fff' }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </section>
-  )
-}
-
-function DashTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null
-  const responses = payload.find((p: any) => p.dataKey === 'responses')?.value ?? 0
-  const comments = payload.find((p: any) => p.dataKey === 'comments')?.value ?? 0
-  const created = payload[0]?.payload?.created
-  return (
-    <div style={{
-      background: '#fff',
-      border: '1px solid rgba(42,26,16,0.1)',
-      borderRadius: 12,
-      padding: '10px 14px',
-      fontSize: 13,
-      boxShadow: '0 18px 48px -16px rgba(42,26,16,0.18)',
-      minWidth: 180,
-    }}>
-      <div style={{ fontWeight: 700, color: '#2a1a10', marginBottom: 2 }}>{label}</div>
-      {created && <div style={{ fontSize: 11, color: '#a68b7a', marginBottom: 6 }}>{created}</div>}
-      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#e66b67', fontWeight: 600 }}>
-        <span>Responses</span>
-        <span>{Number(responses).toLocaleString()}</span>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#2a1a10', fontWeight: 600 }}>
-        <span>Comments</span>
-        <span>{Number(comments).toLocaleString()}</span>
-      </div>
-    </div>
   )
 }

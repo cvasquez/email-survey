@@ -23,7 +23,7 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase (PostgreSQL, Auth
 
 ### Route Layout
 
-- **`/s/[surveyId]`** — Public survey response form (no auth, light-themed). Two-step flow: initial click POSTs answer immediately, then user can optionally PATCH with comment/name.
+- **`/s/[surveyId]`** — Public survey response form (no auth, light-themed). The server loads the survey so the form shows at once. Two-step flow: the browser POSTs the clicked answer in the background, then user can optionally PATCH with comment/name.
 - **`/dashboard`** — Protected survey list with response counts (excludes bots).
 - **`/surveys/new`** — Create survey form.
 - **`/surveys/[id]/responses`** — Analytics dashboard with charts, geo map, filtering, inline title editing, CSV/PNG export.
@@ -83,7 +83,7 @@ Subscriber IDs are ESP IDs or md5 email hashes; raw emails are hashed before sto
 ### API Patterns
 
 - **Error responses**: Always `{ error: string }` with appropriate HTTP status codes.
-- **Public routes** (POST `/api/responses`, GET `/api/surveys/[id]`): Use `createAdminClient()`. RLS gives the public (anon) role no access to any table; keep it that way.
+- **Public routes** (POST `/api/responses`, the `/s/[surveyId]` page): Use `createAdminClient()`. RLS gives the public (anon) role no access to any table; keep it that way.
 - **Protected routes**: Call `ensureOrg()` first; catch blocks check `error.message === 'Unauthorized'` and return 401.
 - **IP detection**: `x-forwarded-for` (first entry) with `x-real-ip` fallback.
 
